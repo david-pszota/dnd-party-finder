@@ -190,6 +190,11 @@ function TableForm({ table, eventId, mutate, busy }: { table?: Adventure; eventI
       {wrap(t("Level & experience (Hungarian)"), <input name="levelHu" defaultValue={table?.levelHu} maxLength={80} />)}
       {wrap(t("Level & experience (English, optional)"), <input name="level" defaultValue={table?.level} maxLength={80} />)}
     </div>
+    <div className="form-columns">
+      {wrap(t('Keywords (Hungarian, optional)'), <input name="keywordsHu" defaultValue={table?.keywordsHu} maxLength={240} />)}
+      {wrap(t('Keywords (English, optional)'), <input name="keywords" defaultValue={table?.keywords} maxLength={240} />)}
+    </div>
+    <p className="form-help">{t('Separate keywords with commas. They appear on the public adventure card.')}</p>
     {wrap(t("GM name"), <input name="gm" required defaultValue={table?.gm} maxLength={80} />)}
     <div className="form-columns">{wrap(t("Seats (1–20)"), <input name="capacity" type="number" min={1} max={20} required defaultValue={table?.capacity || 6} />)}{wrap(t("Board order (0–99)"), <input name="position" type="number" min={0} max={99} required defaultValue={table?.position || 0} />)}</div>
     <MarkdownEditor locale={locale} name="detailsHu" label={t("Expanded adventure details (Hungarian)")} initial={table?.detailsHu} />

@@ -78,6 +78,7 @@ function PublicBoard() {
 function AdventureCard({ table, index, onBooked, refresh, locale }: { table: PublicAdventure; index: number; onBooked: (table: PublicAdventure) => void; refresh: () => void; locale: Locale }) {
   const t = copy[locale];
   const title = authored(locale, table.title, table.titleHu);
+  const keywords = authored(locale, table.keywords, table.keywordsHu).split(',').filter(Boolean);
   const [expanded, setExpanded] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [pending, setPending] = useState(false);
@@ -114,6 +115,7 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
     <div className="card-art"><img src={table.image || `/art/${table.art}.svg`} alt="" loading="lazy" /><span className="table-number">{t.table} {String(index + 1).padStart(2, '0')}</span><span className="system-tag">{authored(locale, table.system, table.systemHu)}</span></div>
     <div className="card-body"><div className="card-kicker"><span>{t.gm} · {table.gm}</span><span className={`availability ${full ? 'is-full' : table.free <= 2 ? 'is-low' : ''}`}><span className="live-dot" />{full ? t.complete : t.free(table.free, table.capacity)}</span></div>
       <h3>{title}</h3><p className="card-intro">{authored(locale, table.intro, table.introHu)}</p>
+      {keywords.length > 0 && <ul className="table-keywords" role="list" aria-label={t.keywords}>{keywords.map((keyword) => <li key={keyword}>{keyword}</li>)}</ul>}
       <div className="level"><Sparkles size={14} />{authored(locale, table.level, table.levelHu) || t.allWelcome}</div>
       <div className="card-actions"><button className="details-toggle" aria-expanded={expanded} aria-controls={`details-${table.id}`} onClick={() => { if (!expanded) refresh(); setExpanded(!expanded); }}>{t.details} <ChevronDown size={16} className={expanded ? 'rotated' : ''} /></button><button className={`button small ${full ? 'muted' : 'primary'}`} disabled={full || !!confirmed} onClick={() => setReserving(!reserving)} aria-expanded={reserving} aria-controls={`reserve-${table.id}`}>{confirmed ? <><Check size={16} /> {t.saved}</> : full ? t.full : <>{t.saveSeat} <ArrowRight size={15} /></>}</button></div>
       <div id={`details-${table.id}`} hidden={!expanded} className="table-details">

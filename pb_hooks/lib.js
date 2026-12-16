@@ -40,7 +40,8 @@ function tableView(record, booked) {
     details: record.getString("details"),
     gm: record.getString("gm"),
     level: record.getString("level"),
-    ...localizedFields(record, ["title", "system", "intro", "details", "level"]),
+    keywords: record.getString("keywords"),
+    ...localizedFields(record, ["title", "system", "intro", "details", "level", "keywords"]),
     capacity: record.getInt("capacity"),
     position: record.getInt("position"),
     free: record.getInt("capacity") - booked,
@@ -173,6 +174,11 @@ function saveTable(e, id) {
     if (!id) record.set("event", find(tx, "events", text(body.event, 15, true)).id);
     if (count(tx, record.id) > capacity) throw new BadRequestError("Capacity cannot be lower than the number of booked seats.");
     saveLocalized(record, body, { title: 120, system: 80, intro: 400, details: 12000, level: 80 }, ["title", "system", "intro"]);
+    for (const field of ["keywords", "keywordsHu"]) {
+      if (body[field] === undefined) continue;
+      const tags = text(body[field], 240, false).split(",").map((tag) => tag.trim()).filter(Boolean);
+      record.set(field, [...new Set(tags)].join(","));
+    }
     record.load(values);
     if (body.removeImage === true || body.removeImage === "true") record.set("image", "");
     if (files.length) record.set("image", files);
