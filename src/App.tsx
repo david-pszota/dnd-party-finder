@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Dices, HeartHandshake, MapPin, Sparkles, Users, X } from 'lucide-react';
 import { Brand, Field, Footer, Notice, RichText } from './components';
 import { api, dateLabel } from './types';
-import type { Adventure, PublicState } from './types';
+import type { PublicAdventure, PublicState } from './types';
 import { Admin } from './Admin';
 
 export function App() {
@@ -14,16 +14,24 @@ function PublicBoard() {
   const [state, setState] = useState<PublicState | null>(null);
   const [error, setError] = useState('');
   const [refreshError, setRefreshError] = useState('');
+  const requestId = useRef(0);
   async function load(initial = false) {
-    try { setState(await api<PublicState>('/api/tavern/public')); setError(''); setRefreshError(''); }
-    catch (err) { const message = (err as Error).message; if (initial) setError(message); else setRefreshError(message); }
+    const id = ++requestId.current;
+    try {
+      const next = await api<PublicState>('/api/tavern/public');
+      if (id === requestId.current) { setState(next); setError(''); setRefreshError(''); }
+    } catch (err) {
+      if (id !== requestId.current) return;
+      const message = (err as Error).message;
+      if (initial) setError(message); else setRefreshError(message);
+    }
   }
   useEffect(() => {
     void load(true);
     const timer = setInterval(() => { if (!document.hidden) void load(); }, 30000);
     return () => clearInterval(timer);
   }, []);
-  function updateTable(table: Adventure) {
+  function updateTable(table: PublicAdventure) {
     setState((old) => old ? { ...old, tables: old.tables.map((item) => item.id === table.id ? table : item) } : old);
     void load();
   }
@@ -67,7 +75,7 @@ function PublicBoard() {
   </>;
 }
 
-function AdventureCard({ table, index, onBooked, refresh }: { table: Adventure; index: number; onBooked: (table: Adventure) => void; refresh: () => void }) {
+function AdventureCard({ table, index, onBooked, refresh }: { table: PublicAdventure; index: number; onBooked: (table: PublicAdventure) => void; refresh: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [pending, setPending] = useState(false);
@@ -80,11 +88,13 @@ function AdventureCard({ table, index, onBooked, refresh }: { table: Adventure; 
   useEffect(() => { if (confirmed) confirmationRef.current?.focus(); }, [confirmed]);
   async function reserve(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const data = new FormData(form);
     setPending(true); setError('');
     try {
-      const result = await api<{ table: Adventure }>('/api/tavern/reserve', { method: 'POST', body: JSON.stringify({ table: table.id, nickname: data.get('nickname'), realName: data.get('realName'), email: data.get('email') }) });
+      const result = await api<{ table: PublicAdventure }>('/api/tavern/reserve', { method: 'POST', body: JSON.stringify({ table: table.id, nickname: data.get('nickname'), realName: data.get('realName'), email: data.get('email') }) });
       setConfirmed(String(data.get('nickname')).trim());
+      form.reset();
       setReserving(false);
       onBooked(result.table);
     } catch (err) { setError((err as Error).message); refresh(); }
@@ -95,13 +105,22 @@ function AdventureCard({ table, index, onBooked, refresh }: { table: Adventure; 
     <div className="card-body"><div className="card-kicker"><span>YOUR GM · {table.gm}</span><span className={`availability ${full ? 'is-full' : table.free <= 2 ? 'is-low' : ''}`}><span className="live-dot" />{full ? 'Party complete' : `${table.free} of ${table.capacity} seats free`}</span></div>
       <h3>{table.title}</h3><p className="card-intro">{table.intro}</p>
       <div className="level"><Sparkles size={14} />{table.level || 'All adventurers welcome'}</div>
-      <div className="card-actions"><button className="details-toggle" aria-expanded={expanded} aria-controls={`details-${table.id}`} onClick={() => setExpanded(!expanded)}>The finer details <ChevronDown size={16} className={expanded ? 'rotated' : ''} /></button><button className={`button small ${full ? 'muted' : 'primary'}`} disabled={full || !!confirmed} onClick={() => setReserving(!reserving)} aria-expanded={reserving} aria-controls={`reserve-${table.id}`}>{confirmed ? <><Check size={16} /> Seat saved</> : full ? 'Table full' : <>Save my seat <ArrowRight size={15} /></>}</button></div>
-      <div id={`details-${table.id}`} hidden={!expanded} className="table-details"><RichText>{table.details || 'Your GM will share the details at the table.'}</RichText></div>
+      <div className="card-actions"><button className="details-toggle" aria-expanded={expanded} aria-controls={`details-${table.id}`} onClick={() => { if (!expanded) refresh(); setExpanded(!expanded); }}>The finer details <ChevronDown size={16} className={expanded ? 'rotated' : ''} /></button><button className={`button small ${full ? 'muted' : 'primary'}`} disabled={full || !!confirmed} onClick={() => setReserving(!reserving)} aria-expanded={reserving} aria-controls={`reserve-${table.id}`}>{confirmed ? <><Check size={16} /> Seat saved</> : full ? 'Table full' : <>Save my seat <ArrowRight size={15} /></>}</button></div>
+      <div id={`details-${table.id}`} hidden={!expanded} className="table-details">
+        {expanded && <>
+          <RichText>{table.details || 'Your GM will share the details at the table.'}</RichText>
+          <div className="table-party">
+            <h4>Who's at the table</h4>
+            {table.nicknames.length ? <ul role="list">{table.nicknames.map((nickname, i) => <li key={`${i}:${nickname}`}>{nickname}</li>)}</ul> : <p>No public nicknames yet.</p>}
+          </div>
+        </>}
+      </div>
       <div id={`reserve-${table.id}`} hidden={!reserving} className="reservation-panel">
         <div className="form-heading"><h4>A place in the party</h4><button type="button" className="icon-button" aria-label="Close reservation form" onClick={() => setReserving(false)}><X size={18} /></button></div>
-        <p>Just the essentials. Your email stays with the hosts, never on the quest board.</p>
+        <p>Just the essentials. Your real name and email stay with the hosts, never on the quest board.</p>
         <form ref={formRef} onSubmit={reserve}>
-          <Field label="Nickname"><input name="nickname" autoComplete="nickname" required maxLength={60} placeholder="What should your party call you?" /></Field>
+          <Field label="Nickname"><input name="nickname" autoComplete="nickname" required maxLength={60} placeholder="What should your party call you?" aria-describedby={`nickname-help-${table.id}`} /></Field>
+          <p className="nickname-help" id={`nickname-help-${table.id}`}>Your nickname will be visible in the public table details. Choose a name you’re comfortable sharing.</p>
           <Field label="Real name (optional)"><input name="realName" autoComplete="name" maxLength={100} /></Field>
           <Field label="Email"><input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" /></Field>
           <p className="form-help">One table per person per gathering. No emails are sent. If plans change, contact the event hosts to cancel.</p>

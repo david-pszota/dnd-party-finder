@@ -4,7 +4,8 @@ export type Adventure = {
   gm: string; level: string; capacity: number; position: number; free: number; art: string; image: string;
 };
 export type Booking = { id: string; event: string; table: string; nickname: string; realName: string; email: string };
-export type PublicState = { welcome: string; facebook: string; demo: boolean; event: Gathering | null; tables: Adventure[] };
+export type PublicAdventure = Adventure & { nicknames: string[] };
+export type PublicState = { welcome: string; facebook: string; demo: boolean; event: Gathering | null; tables: PublicAdventure[] };
 export type StaffState = { welcome: string; facebook: string; demo: boolean; events: Gathering[]; tables: Adventure[]; bookings: Booking[] };
 
 export class RequestError extends Error {

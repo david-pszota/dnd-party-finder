@@ -15,7 +15,7 @@ function count(app, table) {
   return app.countRecords("bookings", $dbx.hashExp({ table }));
 }
 
-function tableView(app, record) {
+function tableView(record, booked) {
   return {
     id: record.id,
     event: record.getString("event"),
@@ -27,30 +27,43 @@ function tableView(app, record) {
     level: record.getString("level"),
     capacity: record.getInt("capacity"),
     position: record.getInt("position"),
-    free: record.getInt("capacity") - count(app, record.id),
+    free: record.getInt("capacity") - booked,
     art: record.getString("art"),
     image: record.getString("image") ? "/api/tavern/image/" + record.id + "/" + encodeURIComponent(record.getString("image")) : "",
   };
+}
+
+function containsEmail(value) {
+  return /[^\s@]+@[^\s@]+\.[^\s@]+/.test(value);
+}
+
+function publicTableView(app, record) {
+  const bookings = app.findRecordsByFilter("bookings", "event = {:event} && table = {:table}", "id", 0, 0, { event: record.getString("event"), table: record.id });
+  const nicknames = bookings.map((booking) => booking.getString("nickname")).filter((nickname) => !containsEmail(nickname));
+  return { ...tableView(record, bookings.length), nicknames };
 }
 
 function eventView(record) {
   return { id: record.id, title: record.getString("title"), date: record.getString("date"), time: record.getString("time"), venue: record.getString("venue"), published: record.getBool("published") };
 }
 
-function publicState(app) {
+function welcomeState(app) {
   const settings = find(app, "tavern", "tavernsettings1");
+  return { welcome: settings.getString("welcome"), facebook: settings.getString("facebook"), demo: $os.getenv("TAVERN_DEMO") === "1" };
+}
+
+function publicState(app) {
   const events = app.findRecordsByFilter("events", "published = true", "", 1);
   const event = events.length ? eventView(events[0]) : null;
-  const tables = event ? app.findRecordsByFilter("tables", "event = {:event}", "position,id", 100, 0, { event: event.id }).map((r) => tableView(app, r)) : [];
-  return { welcome: settings.getString("welcome"), facebook: settings.getString("facebook"), event, tables, demo: $os.getenv("TAVERN_DEMO") === "1" };
+  const tables = event ? app.findRecordsByFilter("tables", "event = {:event}", "position,id", 100, 0, { event: event.id }).map((r) => publicTableView(app, r)) : [];
+  return { ...welcomeState(app), event, tables };
 }
 
 function staffState(app) {
-  const state = publicState(app);
   return {
-    welcome: state.welcome, facebook: state.facebook, demo: state.demo,
+    ...welcomeState(app),
     events: app.findRecordsByFilter("events", "id != ''", "-date,id", 1000).map(eventView),
-    tables: app.findRecordsByFilter("tables", "id != ''", "position,id", 10000).map((r) => tableView(app, r)),
+    tables: app.findRecordsByFilter("tables", "id != ''", "position,id", 10000).map((r) => tableView(r, count(app, r.id))),
     bookings: app.findRecordsByFilter("bookings", "id != ''", "id", 10000).map((r) => ({
       id: r.id, event: r.getString("event"), table: r.getString("table"), nickname: r.getString("nickname"), realName: r.getString("realName"), email: r.getString("email"),
     })),
@@ -60,6 +73,7 @@ function staffState(app) {
 function reserve(e) {
   const body = e.requestInfo().body;
   const nickname = text(body.nickname, 60, true);
+  if (containsEmail(nickname)) throw new BadRequestError("Choose a public nickname without an email address.");
   const realName = text(body.realName === undefined ? "" : body.realName, 100, false);
   const email = text(body.email, 254, true).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Please enter a valid email address.");
@@ -76,7 +90,7 @@ function reserve(e) {
     const booking = new Record(tx.findCollectionByNameOrId("bookings"));
     booking.load({ event: event.id, table: table.id, nickname, realName, email });
     tx.save(booking);
-    availability = tableView(tx, table);
+    availability = publicTableView(tx, table);
   });
   return e.json(201, { message: "Your seat is saved. See you at the tavern!", table: availability });
 }
@@ -151,7 +165,7 @@ function saveTable(e, id) {
     if (body.removeImage === true || body.removeImage === "true") record.set("image", "");
     if (files.length) record.set("image", files);
     tx.save(record);
-    result = tableView(tx, record);
+    result = tableView(record, count(tx, record.id));
   });
   return e.json(id ? 200 : 201, result);
 }

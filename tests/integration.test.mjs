@@ -36,6 +36,11 @@ test('booking invariants, privacy, uploads, publication and persistence on real 
     assert.equal(responses.filter((r) => r.status === 201).length, 1, JSON.stringify(responses));
     assert.equal(responses.filter((r) => r.status === 409).length, 5, JSON.stringify(responses));
     assert.equal((await staff('/api/tavern/staff', 'GET')).data.bookings.length, 1);
+    const unsafeNickname = await f.request('/api/tavern/reserve', {
+      method: 'POST', body: { table: tables[0].data.id, email: 'third@example.invalid', nickname: 'Contact me at third@example.invalid' },
+    });
+    assert.equal(unsafeNickname.status, 400);
+    assert.match(unsafeNickname.data.message, /public nickname/);
   });
   await t.test('drafts stay private and validate input; tables can be created as multipart forms', async () => {
     const created = await staff('/api/tavern/events', 'POST', eventInput);
@@ -87,8 +92,13 @@ test('booking invariants, privacy, uploads, publication and persistence on real 
     winner = state.bookings[0];
     const board = (await f.request('/api/tavern/public')).data;
     assert.equal(board.tables.find((r) => r.id === table.id).free, 0);
-    const json = JSON.stringify(board);
-    for (const secret of [winner.email, winner.nickname, winner.realName, winner.id, '"bookings"', '"email"', '"nickname"', '"realName"']) assert.equal(json.includes(secret), false, secret);
+    assert.deepEqual(board.tables.find((r) => r.id === table.id).nicknames, [winner.nickname]);
+    assert.deepEqual(board.tables.find((r) => r.id === secondTable.id).nicknames, []);
+    const booked = responses.find((r) => r.status === 201).data;
+    assert.deepEqual(booked.table.nicknames, [winner.nickname]);
+    for (const json of [JSON.stringify(board), JSON.stringify(booked)]) {
+      for (const secret of [winner.email, winner.realName, winner.id, '"bookings"', '"email"', '"nickname"', '"realName"']) assert.equal(json.includes(secret), false, secret);
+    }
   });
   await t.test('normalized email is unique across tables; capacity cannot be lowered below bookings', async () => {
     const duplicate = await reserve(secondTable.id, `  ${winner.email.toUpperCase()}  `);
@@ -96,7 +106,7 @@ test('booking invariants, privacy, uploads, publication and persistence on real 
     assert.match(duplicate.data.message, /already has a seat/);
     assert.equal((await staff(`/api/tavern/tables/${table.id}`, 'PUT', { ...tableInput, capacity: 0 })).status, 400);
     assert.equal((await staff(`/api/tavern/tables/${table.id}`, 'PUT', { ...tableInput, capacity: 2 })).status, 200);
-    const another = await reserve(table.id, 'other@example.invalid');
+    const another = await reserve(table.id, 'other@example.invalid', 'Another adventurer');
     assert.equal(another.status, 201);
     const lowered = await staff(`/api/tavern/tables/${table.id}`, 'PUT', { ...tableInput, capacity: 1 });
     assert.equal(lowered.status, 400);
@@ -106,7 +116,9 @@ test('booking invariants, privacy, uploads, publication and persistence on real 
   await t.test('cancellation is staff-only, frees the seat, and allows rebooking', async () => {
     assert.equal((await f.request(`/api/tavern/bookings/${winner.id}`, { method: 'DELETE' })).status, 401);
     assert.equal((await staff(`/api/tavern/bookings/${winner.id}`, 'DELETE')).status, 200);
-    assert.equal((await f.request('/api/tavern/public')).data.tables.find((r) => r.id === table.id).free, 1);
+    const refreshedTable = (await f.request('/api/tavern/public')).data.tables.find((r) => r.id === table.id);
+    assert.equal(refreshedTable.free, 1);
+    assert.deepEqual(refreshedTable.nicknames, ['Another adventurer']);
     assert.equal((await reserve(secondTable.id, winner.email)).status, 201);
     assert.equal((await staff(`/api/tavern/bookings/${winner.id}`, 'DELETE')).status, 404);
   });
@@ -119,12 +131,15 @@ test('booking invariants, privacy, uploads, publication and persistence on real 
     assert.equal(publicState.event.id, next.id);
     assert.equal(publicState.tables.length, 1);
     assert.equal(publicState.tables[0].id, nextTable.id);
+    assert.deepEqual(publicState.tables[0].nicknames, []);
+    assert.equal(JSON.stringify(publicState).includes('Another adventurer'), false);
     assert.equal((await f.request(table.image, { raw: true })).status, 404);
     assert.equal((await reserve(nextTable.id, winner.email)).status, 201);
     const state = (await staff('/api/tavern/staff', 'GET')).data;
     assert.equal(state.events.filter((e) => e.published).length, 1);
     assert.equal(state.events.length, 2);
     assert.equal(state.bookings.length, 3);
+    assert.ok(state.bookings.some((booking) => booking.nickname === 'Another adventurer' && booking.email === 'other@example.invalid'));
   });
   await t.test('welcome accepts rich text but rejects non-Facebook and unsafe URLs', async () => {
     assert.equal((await staff('/api/tavern/settings', 'PUT', { welcome: '**Hello** <script>alert(1)</script>', facebook: 'javascript:alert(1)' })).status, 400);
