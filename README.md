@@ -54,12 +54,12 @@ PocketBase is pre-1.0; this is a small-community deployment, not a high-availabi
 cp .env.example .env
 chmod 600 .env
 # Fill both TAVERN_STAFF_USER and TAVERN_STAFF_PASSWORD (at least 12 chars).
-docker compose up -d --build
-docker compose logs --tail=30 tavern
+docker compose -f compose.yaml up -d --build
+docker compose -f compose.yaml logs --tail=30 tavern
 curl --fail http://127.0.0.1:8090/api/health
 ```
 
-The first boot creates one ordinary staff account **only if there are no staff accounts**. Remove the two credential values from `.env`, then run `docker compose up -d --force-recreate` to remove them from the container environment. Existing account passwords are never overwritten by bootstrap variables. Starting without bootstrap credentials is allowed but leaves staff access unconfigured until a restart with both values. Partial/short bootstrap credentials fail explicitly.
+The first boot creates one ordinary staff account **only if there are no staff accounts**. Remove the two credential values from `.env`, then run `docker compose -f compose.yaml up -d --force-recreate` to remove them from the container environment. Existing account passwords are never overwritten by bootstrap variables. Starting without bootstrap credentials is allowed but leaves staff access unconfigured until a restart with both values. Partial/short bootstrap credentials fail explicitly.
 
 The runtime runs as UID/GID `10001`, exposes only host loopback port `8090`, and stores databases, uploads and PocketBase settings in the Compose `tavern_data` named volume. Use a Docker named volume as provided; a bind mount must be writable by `10001:10001`. Do not run `docker compose down -v` on a live installation.
 
@@ -70,6 +70,19 @@ Install host Caddy, point your DNS at the server, replace `gathering.example.com
 The example allowlists the app API, staff password login and health, blocking PocketBase's management dashboard and all other built-in API routes from the internet. **Do not expose container port 8090 publicly.** PocketBase trusts the rightmost `X-Forwarded-For` IP from Caddy; direct access is restricted to the host. This ensures per-client reservation/login rate limits rather than one shared proxy quota. If adding another proxy/CDN, review that trust chain first.
 
 Request limits: 5 MB per uploaded illustration, about 5.3 MB for the whole multipart request, 4 KB per booking, 12 booking attempts/minute/client IP, and 10 staff login attempts/minute/client IP. The proxy permits 6 MB bodies. Anonymous email verification/CAPTCHA is intentionally not present, so do not treat these controls as protection against a determined distributed seat-squatting attack.
+
+### Demo server with caddy-docker-proxy
+
+`docker-compose.yml` is an alternative for an existing caddy-docker-proxy on the external Docker network `caddy`. It builds the same unseeded app, persists `/app/pb_data`, publishes no host port, and routes `tavern.zerone.ijavid.eu` via Caddy labels with the same API/dashboard restrictions and request-size limit as `Caddyfile.example`. Ensure DNS, HTTPS and the external network are already configured, and the proxy is attached to that network and allows label discovery.
+
+```sh
+docker compose -f docker-compose.yml config
+docker compose -f docker-compose.yml up -d --build
+```
+
+The demo-server file does not create fictional sample data or include credentials. For staff access, supply your own bootstrap values in `.env` as above, use `-f docker-compose.yml` for both startup and the subsequent `up -d --force-recreate`, and then remove those values. Use the same `-f docker-compose.yml` on maintenance and backup commands below; do not run both Compose variants for the same installation. `compose.yaml` remains the host-loopback option and must also be selected explicitly with `-f`.
+
+The `caddy` network is a trusted boundary: any container on it can bypass Caddy and access PocketBase directly, including its dashboard, and could spoof forwarded client IPs. Restrict its membership to trusted containers. The loopback SSH-forward maintenance instructions below do not apply without a temporary, private host binding or another secured administrative access path.
 
 ### Additional staff, password recovery, superuser maintenance
 

@@ -1,0 +1,33 @@
+services:
+  tavern:
+    build: .
+    restart: unless-stopped
+    environment:
+      TAVERN_STAFF_USER: ${TAVERN_STAFF_USER:-}
+      TAVERN_STAFF_PASSWORD: ${TAVERN_STAFF_PASSWORD:-}
+    volumes:
+      - tavern_data:/app/pb_data
+    networks:
+      - caddy
+    labels:
+      caddy: tavern.zerone.ijavid.eu
+      caddy_ingress_network: caddy
+      caddy.encode: zstd gzip
+      caddy.request_body.max_size: 6MB
+      caddy.@internal.path: /api/* /_ /_/*
+      caddy.@internal.not.path: /api/tavern/* /api/health /api/collections/staff/auth-with-password
+      caddy.respond: '@internal "Not found" 404'
+      caddy.reverse_proxy: "{{upstreams 8090}}"
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  tavern_data:
+
+networks:
+  caddy:
+    external: true
