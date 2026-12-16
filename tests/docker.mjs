@@ -1,13 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const name = `tavern-smoke-${process.pid}`;
 const volume = `${name}-data`;
-const network = `${name}-network`;
-const proxy = `${name}-caddy`;
-const config = resolve(`.local/${name}.Caddyfile`);
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 8 * 1024 * 1024 }).trim();
 const password = 'SyntheticContainer!2027';
 let base;
@@ -28,15 +23,14 @@ async function ready() {
   throw new Error('Container failed its readiness check.');
 }
 function start(bootstrap) {
-  docker('run', '-d', '--name', name, '--network', network, '-p', '127.0.0.1::8090', '-v', `${volume}:/app/pb_data`,
+  docker('run', '-d', '--name', name, '-p', '127.0.0.1::8090', '-v', `${volume}:/app/pb_data`,
     ...(bootstrap ? ['-e', 'TAVERN_STAFF_USER=containerkeeper', '-e', `TAVERN_STAFF_PASSWORD=${password}`] : []), 'rolling-tavern:test');
   base = `http://${docker('port', name, '8090/tcp')}`;
 }
 try {
-  console.log('Building the production image…');
+  console.log('Building the app image…');
   console.log(docker('build', '--quiet', '-t', 'rolling-tavern:test', '.'));
   docker('volume', 'create', volume);
-  docker('network', 'create', network);
   start(true);
   await ready();
   assert.equal(docker('exec', name, 'id', '-u'), '10001');
@@ -61,30 +55,13 @@ try {
   await ready();
   assert.deepEqual(await request('/api/tavern/staff', { token }), before);
   assert.equal((await request(table.image, { raw: true })).status, 200);
-  await mkdir(resolve('.local'), { recursive: true });
-  const productionConfig = await readFile('Caddyfile.example', 'utf8');
-  await writeFile(config, productionConfig.replace('gathering.example.com', 'http://:80').replaceAll('127.0.0.1:8090', `${name}:8090`));
-  docker('run', '--rm', '-v', `${config}:/etc/caddy/Caddyfile:ro`, 'caddy:2-alpine', 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile');
-  docker('run', '-d', '--name', proxy, '--network', network, '-p', '127.0.0.1::80', '-v', `${config}:/etc/caddy/Caddyfile:ro`, 'caddy:2-alpine');
-  base = `http://${docker('port', proxy, '80/tcp')}`;
-  await ready();
   assert.equal((await request('/api/tavern/public')).event.id, event.id);
-  assert.equal((await request('/admin', { raw: true })).status, 200);
-  for (const path of ['/_/', '/api/settings', '/api/collections/bookings/records', '/api/collections/staff/records']) {
-    assert.equal((await request(path, { raw: true })).status, 404, path);
-  }
   assert.ok((await request('/api/collections/staff/auth-with-password', { method: 'POST', body: { identity: 'containerkeeper', password } })).token);
-  console.log('Docker verification passed: non-root runtime, static SPA, staff login, multipart upload, public booking, persisted roster/image after container recreation, and Caddy allowlist/proxy.');
+  console.log('Docker verification passed: non-root runtime, static SPA, staff login, multipart upload, public booking, and persisted roster/image after container recreation.');
 } catch (err) {
-  for (const container of [name, proxy]) {
-    try { execFileSync('docker', ['logs', '--tail', '30', container], { stdio: 'inherit' }); } catch { /* The failed container may not have been created. */ }
-  }
+  try { execFileSync('docker', ['logs', '--tail', '30', name], { stdio: 'inherit' }); } catch { /* The failed container may not have been created. */ }
   throw err;
 } finally {
-  for (const container of [proxy, name]) {
-    try { docker('rm', '-f', container); } catch { /* Cleanup only these owned, uniquely named test containers. */ }
-  }
+  try { docker('rm', '-f', name); } catch { /* Cleanup only this uniquely named test container. */ }
   try { docker('volume', 'rm', volume); } catch { /* A failure before creation leaves no volume. */ }
-  try { docker('network', 'rm', network); } catch { /* A failure before creation leaves no network. */ }
-  await rm(config, { force: true });
 }

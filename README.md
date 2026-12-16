@@ -48,61 +48,36 @@ Each adventure can also have optional comma-separated keywords in Hungarian and 
 
 Save event details before publishing; publish acts on saved data. Editing a currently published event/table updates the public board immediately. Use a new draft for next month. Capacity cannot be reduced below current reservations. Staff can choose a local house illustration or upload a JPEG, PNG or WebP of up to 5 MB; uploaded files stay private while a gathering is unpublished.
 
-## Supported production deployment
+## Run locally with Docker
 
-**One Linux host, one running container, one local persistent volume, host Caddy terminating HTTPS.** Docker builds support `linux/amd64` and `linux/arm64`. Local filesystem storage is required: the protected image endpoint deliberately reads the mounted PocketBase storage, not S3. Do not use network filesystems, multiple replicas, serverless ephemeral disks, or a separately hosted frontend without adapting and re-verifying this architecture.
-
-PocketBase is pre-1.0; this is a small-community deployment, not a high-availability service. Pin the version, take backups, and test upgrades against a restored copy before rollout.
+On `main`, `docker-compose.yaml` builds and runs the app at <http://127.0.0.1:8090>. It binds only to localhost. The `master` and `golya-tavern` branches carry their own server configuration; do not use `main` for the public deployment.
 
 ```sh
 cp .env.example .env
 chmod 600 .env
 # Fill both TAVERN_STAFF_USER and TAVERN_STAFF_PASSWORD (at least 12 chars).
-docker compose -f compose.yaml up -d --build
-docker compose -f compose.yaml logs --tail=30 tavern
+docker compose up -d --build
+docker compose logs --tail=30 tavern
 curl --fail http://127.0.0.1:8090/api/health
 ```
 
-The first boot creates one ordinary staff account **only if there are no staff accounts**. Remove the two credential values from `.env`, then run `docker compose -f compose.yaml up -d --force-recreate` to remove them from the container environment. Existing account passwords are never overwritten by bootstrap variables. Starting without bootstrap credentials is allowed but leaves staff access unconfigured until a restart with both values. Partial/short bootstrap credentials fail explicitly.
+The first boot creates one ordinary staff account **only if there are no staff accounts**. Remove the two credential values from `.env`, then run `docker compose up -d --force-recreate` to remove them from the container environment. Existing account passwords are never overwritten by bootstrap variables. Starting without bootstrap credentials is allowed but leaves staff access unconfigured until a restart with both values. Partial/short bootstrap credentials fail explicitly.
 
-The runtime runs as UID/GID `10001`, exposes only host loopback port `8090`, and stores databases, uploads and PocketBase settings in the Compose `tavern_data` named volume. Use a Docker named volume as provided; a bind mount must be writable by `10001:10001`. Do not run `docker compose down -v` on a live installation.
-
-### Host Caddy
-
-Install host Caddy, point your DNS at the server, replace `gathering.example.com` in `Caddyfile.example` and include it in your host Caddy configuration. Validate and reload using your host's Caddy service commands. Caddy handles certificates and forwards to `127.0.0.1:8090`.
-
-The example allowlists the app API, staff password login and health, blocking PocketBase's management dashboard and all other built-in API routes from the internet. **Do not expose container port 8090 publicly.** PocketBase trusts the rightmost `X-Forwarded-For` IP from Caddy; direct access is restricted to the host. This ensures per-client reservation/login rate limits rather than one shared proxy quota. If adding another proxy/CDN, review that trust chain first.
-
-Request limits: 5 MB per uploaded illustration, about 5.3 MB for the whole multipart request, 4 KB per booking, 12 booking attempts/minute/client IP, and 10 staff login attempts/minute/client IP. The proxy permits 6 MB bodies. Anonymous email verification/CAPTCHA is intentionally not present, so do not treat these controls as protection against a determined distributed seat-squatting attack.
-
-### Demo server with caddy-docker-proxy
-
-`docker-compose.yml` is an alternative for an existing caddy-docker-proxy on the external Docker network `caddy`. It builds the same unseeded app, persists `/app/pb_data`, publishes no host port, and routes `tavern.zerone.ijavid.eu` via Caddy labels with the same API/dashboard restrictions and request-size limit as `Caddyfile.example`. Ensure DNS, HTTPS and the external network are already configured, and the proxy is attached to that network and allows label discovery.
-
-```sh
-docker compose -f docker-compose.yml config
-docker compose -f docker-compose.yml up -d --build
-```
-
-For later updates, SSH into the server and run `./update.sh` from the demo server checkout. It pulls the checked-out branch from its configured upstream with `--ff-only`, then rebuilds and starts the Caddy-backed stack in the background. A failed pull stops the script before Docker runs. The existing named volume is kept; back it up before updating.
-
-The demo-server file does not create fictional sample data or include credentials. For staff access, supply your own bootstrap values in `.env` as above, use `-f docker-compose.yml` for both startup and the subsequent `up -d --force-recreate`, and then remove those values. Use the same `-f docker-compose.yml` on maintenance and backup commands below; do not run both Compose variants for the same installation. `compose.yaml` remains the host-loopback option and must also be selected explicitly with `-f`.
-
-The `caddy` network is a trusted boundary: any container on it can bypass Caddy and access PocketBase directly, including its dashboard, and could spoof forwarded client IPs. Restrict its membership to trusted containers. The loopback SSH-forward maintenance instructions below do not apply without a temporary, private host binding or another secured administrative access path.
+The runtime runs as UID/GID `10001` and stores databases, uploads and PocketBase settings in the `tavern_data` named volume. `docker compose down` keeps this volume; `docker compose down -v` deletes it.
 
 ### Additional staff, password recovery, superuser maintenance
 
 No superuser is needed for routine work or the first staff bootstrap. For later account administration:
 
-1. On the host, create a separate maintenance superuser with `docker compose exec tavern pocketbase superuser upsert maintainer@example.com 'a-separate-strong-password' --dir=/app/pb_data`.
-2. SSH-forward the loopback port: `ssh -L 8090:127.0.0.1:8090 your-server`. Open <http://127.0.0.1:8090/_/> locally and sign in as the maintenance superuser.
+1. Create a separate maintenance superuser with `docker compose exec tavern pocketbase superuser upsert maintainer@example.com 'a-separate-strong-password' --dir=/app/pb_data`.
+2. Open <http://127.0.0.1:8090/_/> locally and sign in as the maintenance superuser.
 3. Create/edit records in `staff` to add GMs or reset passwords (unique username; email is not required). Delete an account to revoke it; changing its password invalidates existing tokens. Staff tokens last eight hours and are stored only in the current browser tab's session storage. Sign out on shared devices.
 
 Never use superusers for `/admin`; those endpoints deliberately accept only `staff`. Keep the maintenance dashboard private. Do not edit event, table or booking records through the PocketBase dashboard: use the application so its transactional validations run. The database also guards unique emails, one published gathering, insert capacity, matching published booking targets, and reductions below occupancy.
 
 ### Backups and recovery
 
-Treat guest emails, real names, and unpublished uploads as private data. Back up the **whole `pb_data` directory**, keep encrypted off-host copies, limit access, and set a retention/deletion policy appropriate to your event. Logs retain seven days and do not record client IP or auth IDs in PocketBase. API responses and images use `Cache-Control: no-store`. Host/proxy logs and Docker log access still require normal operational care.
+Treat guest emails, real names, and unpublished uploads as private data. Back up the **whole `pb_data` directory**, keep encrypted copies, and limit access.
 
 For a consistent small-installation backup, stop writes while copying:
 
@@ -116,7 +91,7 @@ docker compose start tavern
 
 Include `.env` only in a separate secret-management backup if needed, not in Git. Retain the application revision/image and PocketBase version with each backup. A database-only live copy can omit SQLite WAL changes and uploads; do not do that.
 
-To restore, stop the service and use a **new empty Docker volume** so stale database/WAL/upload files cannot mix with the backup. Point `tavern_data` at that new volume in a temporary Compose override, create (but do not start) the container, then `docker compose cp ./backups/pb_data-TIMESTAMP/. tavern:/app/pb_data/`. Fix ownership to `10001:10001` with a one-off root helper if necessary, start with the matching application/PocketBase version, and verify staff login, rosters and an uploaded image before switching Caddy back. Keep the original volume until recovery is verified. For a test restore, bind a different loopback port. Back up before any upgrade; migrations are forward-only for this V1 and rollback means restoring a matched data/image backup.
+To restore, stop the service and use a **new empty Docker volume** so stale database/WAL/upload files cannot mix with the backup. Point `tavern_data` at that new volume in a temporary Compose override, create (but do not start) the container, then `docker compose cp ./backups/pb_data-TIMESTAMP/. tavern:/app/pb_data/`. Fix ownership to `10001:10001` with a one-off root helper if necessary, start with the matching application/PocketBase version, and verify staff login, rosters and an uploaded image. Keep the original volume until recovery is verified. Back up before any upgrade; migrations are forward-only for this V1 and rollback means restoring a matched data/image backup.
 
 ## Correctness and privacy
 
@@ -139,4 +114,4 @@ npm run test:docker
 
 Browser verification uses Playwright with installed Google Chrome (`channel: chrome`); install Chrome or adapt the launch channel for another supported local browser. It exercises desktop/phone/narrow-panel layouts, assets, inline details, full state, login, draft/table authoring, rich-text safety, publication, booking confirmation/duplicates, cancellation, logout and failed-network messaging against a separate synthetic test instance. Screenshots go to `test-results/screenshots`, or `TAVERN_SCREENSHOT_DIR` if set.
 
-Docker verification builds the image, exercises a non-root real container, recreates it with the same test volume to verify roster/image persistence, validates and runs Caddy against the app, and checks its API/dashboard allowlist. It removes only its own uniquely named containers/network/volume. No real deployment or certificate issuance is performed.
+Docker verification builds the image, exercises a non-root container, and recreates it with the same test volume to verify roster and image persistence. It removes only its own test container and volume.
