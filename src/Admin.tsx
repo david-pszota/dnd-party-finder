@@ -14,7 +14,7 @@ export function Admin() {
   const { locale, chooseLanguage } = useLanguage();
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = locale === 'hu' ? 'The Rolling Tavern · Szervezők' : 'The Rolling Tavern · Staff';
+    document.title = locale === 'hu' ? 'Golya Tavern · Szervezők' : 'Golya Tavern · Staff';
   }, [locale]);
   return <AdminLocale.Provider value={locale}><AdminContent locale={locale} chooseLanguage={chooseLanguage} /></AdminLocale.Provider>;
 }
@@ -98,7 +98,7 @@ function AdminContent({ locale, chooseLanguage }: { locale: Locale; chooseLangua
             </section></div>}
         </>}
       </main>}
-    <div className="admin-footer">THE ROLLING TAVERN <span>·</span> {t("A good story takes a good host.")}</div>
+    <div className="admin-footer">GOLYA TAVERN <span>·</span> {t("A good story takes a good host.")}</div>
   </div>;
 }
 

@@ -50,12 +50,12 @@ function PublicBoard() {
     <main>
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy"><div className="eyebrow"><span className="little-star">✦</span> {t.guild}</div>
-          <h1 id="hero-title">{t.heroFirst}<br />{t.heroSecond}<em>{t.heroEm}</em></h1>
+          <h1 id="hero-title">Golya Tavern</h1>
           <p>{t.heroCopy}<br className="desktop-break" /> {t.heroCopyEnd}</p>
           <a className="button primary" href="#adventures">{t.findAdventure} <ArrowDown size={17} /></a>
           <div className="hero-footnote"><span className="avatar-stack" aria-hidden="true"><span>M</span><span>R</span><span>J</span></span><span>{t.heroNote}</span></div>
         </div>
-        <div className="hero-art"><img src="/art/tavern.svg" alt={t.artAlt} /><span className="hero-stamp"><Dices size={21} /><span>{t.stamp}<br /><strong>{t.company}</strong></span></span><span className="art-caption">{t.artCaption}</span></div>
+        <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /><span className="art-caption">{t.artCaption}</span></div>
       </section>
       <section id="how-it-works" className="how-strip" aria-label={t.how}><div className="container how-inner">
         <div><span className="step-no">01</span><Dices size={22} /><span>{t.step1}<span>{t.step1Note}</span></span></div>

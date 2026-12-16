@@ -9,8 +9,8 @@ export function LanguageSwitch({ locale, chooseLanguage }: { locale: Locale; cho
   return <div className="language-switch" role="group" aria-label={copy[locale].language}><button type="button" lang="hu" aria-pressed={locale === 'hu'} onClick={() => chooseLanguage('hu')}>Magyar</button><button type="button" lang="en" aria-pressed={locale === 'en'} onClick={() => chooseLanguage('en')}>English</button></div>;
 }
 
-export function Brand({ label = 'The Rolling Tavern home' }: { label?: string }) {
-  return <a className="brand" href="/" aria-label={label}><span className="brand-mark"><Dices size={27} strokeWidth={1.5} /></span><span>THE ROLLING<span>TAVERN</span></span></a>;
+export function Brand({ label = 'Golya Tavern home' }: { label?: string }) {
+  return <a className="brand" href="/" aria-label={label}><span className="brand-mark"><Dices size={27} strokeWidth={1.5} /></span><span>GOLYA<span>TAVERN</span></span></a>;
 }
 
 export function RichText({ children }: { children: string }) {

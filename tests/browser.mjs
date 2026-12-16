@@ -15,6 +15,10 @@ try {
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto(f.base);
   await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
+  await expect(page.getByRole('heading', { name: 'Golya Tavern', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Golya Tavern · Találd meg a következő kalandod');
+  await expect(page.locator('.hero-copy')).toContainText('Gólya Szövetkezet Gólya Presszója');
+  await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /Gólya Szövetkezet/);
   await expect(page.getByRole('heading', { name: 'Télközepi találkozó' })).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('2027. január 23., szombat');
   await expect(page.getByRole('heading', { name: 'Az erdő emlékezik' })).toBeVisible();
@@ -22,6 +26,10 @@ try {
   await expect(page.getByRole('heading', { name: 'Mire számíthatsz az asztalnál?' })).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'Golya Tavern', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Golya Tavern · Find your next adventure');
+  await expect(page.locator('.hero-copy')).toContainText('Gólya Presszó of Gólya Szövetkezet');
+  await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /winged stork/);
   await expect(page.getByRole('heading', { name: 'Your evening at the table' })).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('Saturday, January 23, 2027');
   await page.reload();
@@ -41,6 +49,10 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overflow at ${width}px`);
+    const art = await page.locator('.hero-art img').evaluate((img) => ({ width: img.clientWidth, height: img.clientHeight, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, fit: getComputedStyle(img).objectFit }));
+    assert.equal(art.naturalWidth, art.naturalHeight);
+    assert.ok(Math.abs(art.width - art.height) <= 1, `Artwork is not square at ${width}px`);
+    assert.equal(art.fit, 'contain');
     await expect(page.getByRole('heading', { name: 'The Midwinter Gathering' })).toBeVisible();
     if (width === 375) {
       await page.screenshot({ path: `${shots}/tavern-mobile.png` });
@@ -50,6 +62,13 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto(`${f.base}/admin`);
+  await expect(page).toHaveTitle('Golya Tavern · Staff');
+  await expect(page.locator('.admin-footer')).toContainText('GOLYA TAVERN');
+  await expect(page.getByRole('link', { name: 'Golya Tavern home' })).toBeVisible();
+  await page.getByRole('button', { name: 'Magyar' }).click();
+  await expect(page).toHaveTitle('Golya Tavern · Szervezők');
+  await expect(page.getByRole('link', { name: 'Golya Tavern – kezdőlap' })).toBeVisible();
+  await page.getByRole('button', { name: 'English' }).click();
   await page.getByLabel('Username', { exact: true }).fill('testkeeper');
   await page.getByLabel('Password', { exact: true }).fill('SyntheticTest!2027');
   await page.getByRole('button', { name: 'Enter the staff room' }).click();
