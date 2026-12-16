@@ -51,7 +51,7 @@ function PublicBoard() {
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy">
           <h1 id="hero-title">{t.brand}</h1>
-          <p>{t.heroCopy}<br className="desktop-break" /> {t.heroCopyEnd}</p>
+          <p className="hero-inscription">{t.founding}</p>
           <a className="button primary" href="#adventures">{t.findAdventure}</a>
         </div>
         <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /></div>

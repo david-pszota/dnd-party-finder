@@ -17,7 +17,7 @@ try {
   await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
   await expect(page.getByRole('heading', { name: 'Gólya Fogadó', exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Gólya Fogadó · Találd meg a következő kalandod');
-  await expect(page.locator('.hero-copy')).toContainText('Gólya Szövetkezet Gólya Presszója');
+  await expect(page.locator('.hero-copy .hero-inscription')).toHaveText('Alapítva 2026-ban Gólya Szövetkezet presszójában');
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /szárnyas gólya/);
   await expect(page.locator('.site-header .brand')).toHaveCount(0);
   await expect(page.locator('.site-header').getByRole('link', { name: 'Gólya Fogadó' })).toBeVisible();
@@ -36,7 +36,7 @@ try {
   await expect(page).toHaveTitle('Gólya Tavern · Find your next adventure');
   await expect(page.locator('.event-kicker')).toHaveText('Our next upcoming event');
   await expect(page.locator('.site-header').getByRole('link')).toHaveCount(1);
-  await expect(page.locator('.hero-copy')).toContainText('Gólya Presszó of Gólya Szövetkezet');
+  await expect(page.locator('.hero-copy .hero-inscription')).toHaveText('Founded in 2026 at the Gólya Szövetkezet café');
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /winged stork/);
   await expect(page.getByRole('heading', { name: 'Your evening at the table' })).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('Saturday, January 23, 2027');
@@ -76,11 +76,12 @@ try {
         const range = document.createRange();
         range.selectNodeContents(el);
         const rect = range.getBoundingClientRect();
-        const parent = el.getBoundingClientRect();
-        return { lines: range.getClientRects().length, left: rect.left, right: rect.right, parentLeft: parent.left, parentRight: parent.right };
+        return { lines: range.getClientRects().length, left: rect.left, right: rect.right };
       });
       assert.equal(heading.lines, 1, `Title wraps at ${width}px in ${language}`);
-      assert.ok(heading.left >= heading.parentLeft - 1 && heading.right <= heading.parentRight + 1, `Title overflows at ${width}px in ${language}`);
+      const copy = await page.locator('.hero-copy').boundingBox();
+      assert.ok(heading.left >= copy.x - 1 && heading.right <= copy.x + copy.width + 1, `Title overflows the hero copy at ${width}px in ${language}`);
+      await expect(page.locator('.hero-inscription')).toBeVisible();
       await expect(page.locator('.site-header .header-home')).toBeVisible();
       await expect(page.locator('.rsvp-reminder')).toBeVisible();
     }
@@ -88,9 +89,19 @@ try {
     assert.equal(art.naturalWidth, art.naturalHeight);
     assert.ok(Math.abs(art.width - art.height) <= 1, `Artwork is not square at ${width}px`);
     assert.equal(art.fit, 'contain');
+    const copyBox = await page.locator('.hero-copy').boundingBox();
+    const artBox = await page.locator('.hero-art').boundingBox();
+    assert.ok(width <= 600 ? copyBox.y >= artBox.y + artBox.height : artBox.x >= copyBox.x + copyBox.width, `Hero layout at ${width}px`);
+    const titleBox = await page.locator('#hero-title').boundingBox();
+    const inscriptionBox = await page.locator('.hero-inscription').boundingBox();
+    const ctaBox = await page.locator('.hero-copy a[href="#adventures"]').boundingBox();
+    assert.ok(inscriptionBox.y >= titleBox.y + titleBox.height && ctaBox.y >= inscriptionBox.y + inscriptionBox.height, `Hero copy order at ${width}px`);
+    await expect(page.locator('.hero-copy p')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'The Midwinter Gathering' })).toBeVisible();
     if (width === 375) {
-      await page.screenshot({ path: `${shots}/tavern-mobile.png` });
+      await page.getByRole('button', { name: 'Magyar' }).click();
+      await page.screenshot({ path: `${shots}/tavern-mobile.png`, animations: 'disabled' });
+      await page.getByRole('button', { name: 'English' }).click();
       await page.locator('.adventure-card').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${shots}/tavern-mobile-board.png` });
     }
