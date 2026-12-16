@@ -17,7 +17,8 @@ try {
   await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
   await expect(page.getByRole('heading', { name: 'Gólya Fogadó', exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Gólya Fogadó · Találd meg a következő kalandod');
-  await expect(page.locator('.hero-copy .hero-inscription')).toHaveText('Alapítva 2026-ban Gólya Szövetkezet presszójában');
+  await expect(page.locator('.hero-copy .hero-inscription')).toHaveText('Alapítva 2026-ban a Gólya Szövetkezet presszójában');
+  await expect(page.locator('.hero-intro')).toHaveText('Nyitott D&D esték a Gólyában. Válassz egy asztalt a következő alkalomra, foglalj helyet, a többit pedig intézzük a pult mellett. Kezdőket és veteránokat is várunk, saját csapat sem kell.');
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /szárnyas gólya/);
   await expect(page.locator('.site-header .brand')).toHaveCount(0);
   await expect(page.locator('.site-header').getByRole('link', { name: 'Gólya Fogadó' })).toBeVisible();
@@ -44,6 +45,7 @@ try {
   await expect(page.locator('.event-kicker')).toHaveText('Our next upcoming event');
   await expect(page.locator('.site-header').getByRole('link')).toHaveCount(1);
   await expect(page.locator('.hero-copy .hero-inscription')).toHaveText('Founded in 2026 at the Gólya Szövetkezet café');
+  await expect(page.locator('.hero-intro')).toHaveText(/Open D&D nights at Gólya/);
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /winged stork/);
   await expect(page.getByRole('heading', { name: 'Your evening at the table' }).first()).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('Saturday, January 23, 2027');
@@ -106,9 +108,9 @@ try {
     assert.ok(width <= 600 ? copyBox.y >= artBox.y + artBox.height : artBox.x >= copyBox.x + copyBox.width, `Hero layout at ${width}px`);
     const titleBox = await page.locator('#hero-title').boundingBox();
     const inscriptionBox = await page.locator('.hero-inscription').boundingBox();
+    const introBox = await page.locator('.hero-intro').boundingBox();
     const ctaBox = await page.locator('.hero-copy a[href="#adventures"]').boundingBox();
-    assert.ok(inscriptionBox.y >= titleBox.y + titleBox.height && ctaBox.y >= inscriptionBox.y + inscriptionBox.height, `Hero copy order at ${width}px`);
-    await expect(page.locator('.hero-copy p')).toHaveCount(1);
+    assert.ok(inscriptionBox.y >= titleBox.y + titleBox.height && introBox.y >= inscriptionBox.y + inscriptionBox.height && ctaBox.y >= introBox.y + introBox.height, `Hero copy order at ${width}px`);
     await expect(page.getByRole('heading', { name: 'The Midwinter Gathering' })).toBeVisible();
     if (width === 375) {
       await page.getByRole('button', { name: 'Magyar' }).click();

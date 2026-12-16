@@ -270,8 +270,8 @@ h3 {
   margin-bottom: 4px;
 }
 
-.hero-copy>.hero-inscription {
-  margin-bottom: 27px;
+.hero-copy>.hero-intro {
+  margin: 12px 0 27px;
 }
 
 .button {

@@ -52,6 +52,7 @@ function PublicBoard() {
         <div className="hero-copy">
           <h1 id="hero-title">{t.brand}</h1>
           <p className="hero-inscription">{t.founding}</p>
+          <p className="hero-intro">{t.heroIntro}</p>
           <a className="button primary" href="#adventures">{t.findAdventure}</a>
         </div>
         <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /></div>
