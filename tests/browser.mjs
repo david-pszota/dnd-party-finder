@@ -29,6 +29,9 @@ try {
   await expect(page.getByRole('heading', { name: 'Télközepi találkozó' })).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('2027. január 23., szombat');
   await expect(page.getByRole('heading', { name: 'Az erdő emlékezik' })).toBeVisible();
+  await expect(page.locator('.newcomer-note h3')).toHaveText('Először dobsz kockát?');
+  await expect(page.locator('.newcomer-note .note-icon svg')).toBeVisible();
+  await expect(page.locator('.newcomer-note svg')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Mire számíthatsz az asztalnál?' }).first()).toBeVisible();
   const firstCard = page.locator('.adventure-card').first();
   await expect(firstCard.locator('.card-kicker')).toContainText('3. szint');
@@ -47,6 +50,7 @@ try {
   await expect(page.locator('.hero-copy .hero-inscription')).toHaveText('Founded in 2026 at the Gólya Szövetkezet café');
   await expect(page.locator('.hero-intro')).toHaveText(/Open D&D nights at Gólya/);
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /winged stork/);
+  await expect(page.locator('.newcomer-note h3')).toHaveText('First time rolling the dice?');
   await expect(page.getByRole('heading', { name: 'Your evening at the table' }).first()).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('Saturday, January 23, 2027');
   await page.reload();
@@ -76,6 +80,7 @@ try {
   });
   assert.deepEqual(alpha, [0, 0]);
   await page.screenshot({ path: `${shots}/tavern-desktop.png`, fullPage: true });
+  await page.locator('.newcomer-note').screenshot({ path: `${shots}/newcomer-desktop.png`, animations: 'disabled' });
   for (const width of [320, 375, 390, 481, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -98,6 +103,9 @@ try {
       await expect(page.locator('.hero-inscription')).toBeVisible();
       await expect(page.locator('.site-header .header-home')).toBeVisible();
       await expect(page.locator('.rsvp-reminder')).toBeVisible();
+      const diceBox = await page.locator('.newcomer-note .note-icon').boundingBox();
+      const newcomerCopy = await page.locator('.newcomer-note h3').boundingBox();
+      assert.ok(diceBox && newcomerCopy && diceBox.x + diceBox.width <= newcomerCopy.x, `Newcomer dice position at ${width}px in ${language}`);
     }
     const art = await page.locator('.hero-art img').evaluate((img) => ({ width: img.clientWidth, height: img.clientHeight, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, fit: getComputedStyle(img).objectFit }));
     assert.equal(art.naturalWidth, art.naturalHeight);
@@ -115,6 +123,7 @@ try {
     if (width === 375) {
       await page.getByRole('button', { name: 'Magyar' }).click();
       await page.screenshot({ path: `${shots}/tavern-mobile.png`, animations: 'disabled' });
+      await page.locator('.newcomer-note').screenshot({ path: `${shots}/newcomer-mobile.png`, animations: 'disabled' });
       await page.getByRole('button', { name: 'English' }).click();
       await page.locator('.adventure-card').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${shots}/tavern-mobile-board.png` });

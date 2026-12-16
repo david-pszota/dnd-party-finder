@@ -68,7 +68,7 @@ function PublicBoard() {
             <div className="board-heading"><h3>{t.choose}</h3><span>{t.adventures(state.tables.length)}</span></div>
             <div className="adventure-grid">{state.tables.map((table, i) => <AdventureCard key={table.id} locale={locale} table={table} index={i} onBooked={updateTable} refresh={() => void load()} />)}</div>
             {!state.tables.length && <Notice>{t.noTables}</Notice>}
-            <div className="newcomer-note"><span className="note-icon"><Sparkles size={26} /></span><div><h3>{t.firstTime}</h3><p>{t.newcomer}</p></div><span className="tiny-dice"><Dices size={42} strokeWidth={1} /></span></div>
+            <div className="newcomer-note"><span className="note-icon" aria-hidden="true"><Dices size={42} strokeWidth={1} /></span><div><h3>{t.firstTime}</h3><p>{t.newcomer}</p></div></div>
           </> : <div className="empty-board"><Dices size={40} strokeWidth={1} /><h3>{t.emptyTitle}</h3><p>{t.empty}</p></div>}
         </>}
       </section>
