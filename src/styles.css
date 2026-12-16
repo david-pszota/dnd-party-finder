@@ -758,21 +758,25 @@ h3 {
 .card-intro {
   font-size: 12px;
   line-height: 1.85;
-  min-height: 67px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .level {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #858b78;
+  display: inline-block;
+  color: #566a4c;
+  background: #e9eee0;
+  border: 1px solid #d5dfc9;
+  border-radius: 20px;
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
   font-size: 10px;
-  margin-bottom: 22px;
 }
 
-.level svg {
-  color: #8a956e;
+.card-gm {
+  color: #657159;
+  font-size: 10px;
+  letter-spacing: .5px;
+  margin-bottom: 12px;
 }
 
 .card-actions {
@@ -784,35 +788,20 @@ h3 {
   padding-top: 18px;
 }
 
-.details-toggle {
-  padding: 10px 0;
-  border: 0;
-  background: none;
-  font-size: 10px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #68765f;
-}
-
-.details-toggle svg {
-  transition: transform .2s;
-}
-
-.rotated {
-  transform: rotate(180deg);
-}
-
-.table-details {
-  border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 5px;
+.card-description {
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  margin-bottom: 18px;
 }
 
 .table-party {
-  border-top: 1px solid var(--line);
   margin-top: 16px;
-  padding-top: 16px;
+}
+
+.registration-full {
+  font-size: 12px;
+  margin: 18px 0 0;
 }
 
 .table-party h4 {
@@ -868,14 +857,6 @@ h3 {
 .form-heading h4 {
   font-size: 24px;
   margin: 0;
-}
-
-.icon-button {
-  background: none;
-  border: 0;
-  color: var(--muted);
-  padding: 8px;
-  display: flex;
 }
 
 .field {
@@ -1817,11 +1798,6 @@ footer small {
     align-items: stretch;
     flex-direction: column;
   }
-  .details-toggle {
-    justify-content: space-between;
-    padding-top: 0;
-    font-size: 10px;
-  }
   .button.small {
     min-height: 40px;
   }
@@ -2063,11 +2039,6 @@ footer small {
     flex-direction: row;
     align-items: center;
   }
-  .details-toggle {
-    padding: 10px 0;
-    font-size: 10px;
-    gap: 8px;
-  }
   .button.small {
     font-size: 10px;
     padding: 12px 13px;
@@ -2227,10 +2198,19 @@ footer small {
 
 @media (max-width: 720px) and (min-width: 601px) {
   .card-kicker {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
   }
 }
+.card-kicker {
+  flex-wrap: wrap;
+}
+
+.card-kicker .level {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .table-keywords {
   display: flex;
   flex-wrap: wrap;
