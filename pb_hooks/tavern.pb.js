@@ -28,22 +28,22 @@ routerAdd("GET", "/api/tavern/staff", (e) => {
 }, $apis.requireAuth("staff"));
 routerAdd("PUT", "/api/tavern/settings", (e) => {
   return require(__hooks + "/lib.js").settings(e);
-}, $apis.requireAuth("staff"), $apis.bodyLimit(16000));
+}, $apis.requireAuth("staff"), $apis.bodyLimit(160000));
 routerAdd("POST", "/api/tavern/events", (e) => {
   return require(__hooks + "/lib.js").saveEvent(e, "");
-}, $apis.requireAuth("staff"), $apis.bodyLimit(4096));
+}, $apis.requireAuth("staff"), $apis.bodyLimit(8192));
 routerAdd("PUT", "/api/tavern/events/{id}", (e) => {
   return require(__hooks + "/lib.js").saveEvent(e, e.request.pathValue("id"));
-}, $apis.requireAuth("staff"), $apis.bodyLimit(4096));
+}, $apis.requireAuth("staff"), $apis.bodyLimit(8192));
 routerAdd("POST", "/api/tavern/events/{id}/publish", (e) => {
   return require(__hooks + "/lib.js").publish(e);
 }, $apis.requireAuth("staff"));
 routerAdd("POST", "/api/tavern/tables", (e) => {
   return require(__hooks + "/lib.js").saveTable(e, "");
-}, $apis.requireAuth("staff"), $apis.bodyLimit(5300000));
+}, $apis.requireAuth("staff"), $apis.bodyLimit(5400000));
 routerAdd("PUT", "/api/tavern/tables/{id}", (e) => {
   return require(__hooks + "/lib.js").saveTable(e, e.request.pathValue("id"));
-}, $apis.requireAuth("staff"), $apis.bodyLimit(5300000));
+}, $apis.requireAuth("staff"), $apis.bodyLimit(5400000));
 routerAdd("DELETE", "/api/tavern/bookings/{id}", (e) => {
   return require(__hooks + "/lib.js").cancel(e);
 }, $apis.requireAuth("staff"));

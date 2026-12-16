@@ -2,6 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, eventInput, tableInput } from './helpers.mjs';
 
+test('upgrading prior English-only content preserves its copy, settings and active booking', async (t) => {
+  const f = await fixture({ legacy: true });
+  t.after(() => f.close());
+  const { data: board } = await f.request('/api/tavern/public');
+  assert.equal(board.welcome, '**Original welcome**');
+  assert.equal(board.welcomeHu, '');
+  assert.equal(board.event.title, 'Original gathering');
+  assert.equal(board.event.titleHu, '');
+  const [table] = board.tables;
+  assert.equal(table.details, '**Original details**');
+  assert.equal(table.detailsHu, '');
+  assert.equal(table.free, 0);
+  assert.deepEqual(table.nicknames, ['Original nickname']);
+  assert.doesNotMatch(JSON.stringify(board), /legacy@example\.invalid|Original Contact/);
+  const response = await f.request('/api/tavern/reserve', { method: 'POST', body: { table: table.id, nickname: 'New guest', email: 'new@example.invalid' } });
+  assert.equal(response.status, 409);
+  assert.equal(response.data.data.reservation.code, 'full');
+  const { data: staff } = await f.request('/api/tavern/staff', { token: f.token });
+  assert.equal(staff.bookings[0].email, 'legacy@example.invalid');
+});
+
 test('booking invariants, privacy, uploads, publication and persistence on real PocketBase', { timeout: 90000 }, async (t) => {
   const f = await fixture();
   t.after(() => f.close());

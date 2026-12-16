@@ -1,6 +1,6 @@
-function text(value, max, required) {
+function text(value, max, required, invalid) {
   if (typeof value !== "string" || value.trim().length > max || (required && !value.trim())) {
-    throw new BadRequestError("Please check the required fields and their lengths.");
+    throw invalid ? invalid() : new BadRequestError("Please check the required fields and their lengths.");
   }
   return value.trim();
 }
@@ -15,6 +15,21 @@ function count(app, table) {
   return app.countRecords("bookings", $dbx.hashExp({ table }));
 }
 
+function localizedFields(record, fields) {
+  return Object.fromEntries(fields.map((field) => [field + "Hu", record.getString(field + "Hu")]));
+}
+
+function saveLocalized(record, body, fields, required) {
+  for (const [field, max] of Object.entries(fields)) {
+    for (const name of [field, field + "Hu"]) {
+      if (body[name] !== undefined) record.set(name, text(body[name], max, false));
+    }
+    if (required.includes(field) && !record.getString(field) && !record.getString(field + "Hu")) {
+      throw new BadRequestError("Provide " + field + " in English or Hungarian.");
+    }
+  }
+}
+
 function tableView(record, booked) {
   return {
     id: record.id,
@@ -25,6 +40,7 @@ function tableView(record, booked) {
     details: record.getString("details"),
     gm: record.getString("gm"),
     level: record.getString("level"),
+    ...localizedFields(record, ["title", "system", "intro", "details", "level"]),
     capacity: record.getInt("capacity"),
     position: record.getInt("position"),
     free: record.getInt("capacity") - booked,
@@ -44,12 +60,12 @@ function publicTableView(app, record) {
 }
 
 function eventView(record) {
-  return { id: record.id, title: record.getString("title"), date: record.getString("date"), time: record.getString("time"), venue: record.getString("venue"), published: record.getBool("published") };
+  return { id: record.id, title: record.getString("title"), date: record.getString("date"), time: record.getString("time"), venue: record.getString("venue"), published: record.getBool("published"), ...localizedFields(record, ["title", "time", "venue"]) };
 }
 
 function welcomeState(app) {
   const settings = find(app, "tavern", "tavernsettings1");
-  return { welcome: settings.getString("welcome"), facebook: settings.getString("facebook"), demo: $os.getenv("TAVERN_DEMO") === "1" };
+  return { welcome: settings.getString("welcome"), welcomeHu: settings.getString("welcomeHu"), facebook: settings.getString("facebook"), demo: $os.getenv("TAVERN_DEMO") === "1" };
 }
 
 function publicState(app) {
@@ -72,21 +88,23 @@ function staffState(app) {
 
 function reserve(e) {
   const body = e.requestInfo().body;
-  const nickname = text(body.nickname, 60, true);
-  if (containsEmail(nickname)) throw new BadRequestError("Choose a public nickname without an email address.");
-  const realName = text(body.realName === undefined ? "" : body.realName, 100, false);
-  const email = text(body.email, 254, true).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Please enter a valid email address.");
-  const tableId = text(body.table, 15, true);
+  const error = (status, code, message) => new ApiError(status, message, { reservation: new ValidationError(code, message) });
+  const invalid = () => error(400, "invalid_fields", "Please check the required fields and their lengths.");
+  const nickname = text(body.nickname, 60, true, invalid);
+  const realName = text(body.realName === undefined ? "" : body.realName, 100, false, invalid);
+  const email = text(body.email, 254, true, invalid).toLowerCase();
+  const tableId = text(body.table, 15, true, invalid);
+  if (containsEmail(nickname)) throw error(400, "public_nickname", "Choose a public nickname without an email address.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw error(400, "invalid_email", "Please enter a valid email address.");
   let availability;
   e.app.runInTransaction((tx) => {
     const table = find(tx, "tables", tableId);
     const event = find(tx, "events", table.getString("event"));
     if (!event.getBool("published")) throw new NotFoundError("This adventure is not open for reservations.");
     if (tx.countRecords("bookings", $dbx.hashExp({ event: event.id, email })) > 0) {
-      throw new ApiError(409, "That email already has a seat at this gathering. Contact the hosts if you need to change tables.");
+      throw error(409, "duplicate", "That email already has a seat at this gathering. Contact the hosts if you need to change tables.");
     }
-    if (count(tx, table.id) >= table.getInt("capacity")) throw new ApiError(409, "This table just filled up. Please choose another adventure.");
+    if (count(tx, table.id) >= table.getInt("capacity")) throw error(409, "full", "This table just filled up. Please choose another adventure.");
     const booking = new Record(tx.findCollectionByNameOrId("bookings"));
     booking.load({ event: event.id, table: table.id, nickname, realName, email });
     tx.save(booking);
@@ -97,28 +115,24 @@ function reserve(e) {
 
 function settings(e) {
   const body = e.requestInfo().body;
-  const welcome = text(body.welcome, 12000, false);
   const facebook = text(body.facebook, 500, false);
   if (facebook && !/^https:\/\/(www\.|m\.)?facebook\.com\/|^https:\/\/fb\.me\//i.test(facebook)) throw new BadRequestError("Use an HTTPS Facebook event link.");
   const record = find(e.app, "tavern", "tavernsettings1");
-  record.load({ welcome, facebook });
+  saveLocalized(record, body, { welcome: 12000 }, []);
+  record.set("facebook", facebook);
   e.app.save(record);
   return e.json(200, { message: "Welcome board updated." });
 }
 
 function saveEvent(e, id) {
   const body = e.requestInfo().body;
-  const values = {
-    title: text(body.title, 120, true),
-    date: text(body.date, 10, true),
-    time: text(body.time, 80, true),
-    venue: text(body.venue, 160, true),
-  };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.date) || isNaN(Date.parse(values.date)) || new Date(values.date).toISOString().slice(0, 10) !== values.date) throw new BadRequestError("Choose a valid event date.");
+  const date = text(body.date, 10, true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw new BadRequestError("Choose a valid event date.");
   let record;
   e.app.runInTransaction((tx) => {
     record = id ? find(tx, "events", id) : new Record(tx.findCollectionByNameOrId("events"));
-    record.load(values);
+    saveLocalized(record, body, { title: 120, time: 80, venue: 160 }, ["title", "time", "venue"]);
+    record.set("date", date);
     tx.save(record);
   });
   return e.json(id ? 200 : 201, eventView(record));
@@ -145,10 +159,7 @@ function publish(e) {
 
 function saveTable(e, id) {
   const body = e.requestInfo().body;
-  const values = {};
-  ["title", "system", "intro", "details", "gm", "level", "art"].forEach((key) => {
-    values[key] = text(body[key] === undefined ? "" : body[key], { title: 120, system: 80, intro: 400, details: 12000, gm: 80, level: 80, art: 20 }[key], ["title", "system", "intro", "gm", "art"].indexOf(key) >= 0);
-  });
+  const values = { gm: text(body.gm, 80, true), art: text(body.art, 20, true) };
   const capacity = Number(body.capacity);
   const position = Number(body.position === undefined ? 0 : body.position);
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 20 || !Number.isInteger(position) || position < 0 || position > 99) throw new BadRequestError("Capacity must be 1–20 and order must be 0–99.");
@@ -161,6 +172,7 @@ function saveTable(e, id) {
     const record = id ? find(tx, "tables", id) : new Record(tx.findCollectionByNameOrId("tables"));
     if (!id) record.set("event", find(tx, "events", text(body.event, 15, true)).id);
     if (count(tx, record.id) > capacity) throw new BadRequestError("Capacity cannot be lower than the number of booked seats.");
+    saveLocalized(record, body, { title: 120, system: 80, intro: 400, details: 12000, level: 80 }, ["title", "system", "intro"]);
     record.load(values);
     if (body.removeImage === true || body.removeImage === "true") record.set("image", "");
     if (files.length) record.set("image", files);
@@ -199,10 +211,11 @@ function bootstrap(app) {
   }
   if (!demo || app.countRecords("events") > 0) return;
   const event = new Record(app.findCollectionByNameOrId("events"));
-  event.load({ title: "The Midwinter Gathering", date: "2027-01-23", time: "16:00 – 21:00", venue: "The Lantern Room · Exampletown", published: true });
+  event.load({ title: "The Midwinter Gathering", titleHu: "Télközepi találkozó", date: "2027-01-23", time: "16:00–21:00", venue: "The Lantern Room · Exampletown", venueHu: "Lámpás Terem · Meseváros", published: true });
   app.save(event);
   const settings = find(app, "tavern", "tavernsettings1");
   settings.set("welcome", "**Pull up a chair, adventurer.** We're a friendly monthly D&D meetup for first-timers, forever GMs, and everyone in between. Pick a one-shot, bring your imagination, and we'll take care of the rest.\n\nNo experience needed. No party required. Just a little curiosity.");
+  settings.set("welcomeHu", "**Húzz ide egy széket, kalandor!** Havi D&D-találkozónkon kezdő játékosok és rutinos mesélők egyaránt otthon érezhetik magukat. Válassz egy egyalkalmas kalandot, hozd a képzeleted, a többit mi intézzük.\n\nNem kell tapasztalat vagy saját csapat. Elég egy kis kíváncsiság.");
   app.save(settings);
   const samples = [
     ["The Woods Remember", "forest", "Something ancient is waking beneath the roots of Briarwood. The village has one request: find out why the trees have started whispering your names.", "Mira", "D&D 5e", "Level 3 · Beginner friendly", 6, 3],
@@ -210,9 +223,17 @@ function bootstrap(app) {
     ["The Dragon's Last Supper", "dragon", "You are cordially invited to dinner with a dragon. The cutlery is silver, the guests are suspicious, and someone is definitely on the menu.", "Jules", "D&D 5e", "Level 5 · Roleplay & mystery", 6, 6],
     ["Beyond the Salt & Stars", "sea", "A lighthouse has gone dark at the edge of the known sea. Board the Wayward Finch and follow a map that changes with the tide.", "Kit", "D&D 5e", "Level 3 · Beginner friendly", 5, 2],
   ];
+  const hungarian = [
+    ["Az erdő emlékezik", "Valami ősi ébredezik Tüskésliget gyökerei alatt. A falu lakói csak egyet kérnek: derítsétek ki, miért suttogják a fák a neveteket.", "3. szint · Kezdőknek is"],
+    ["A különös hold", "Egy ellopott hold. Egy városnyi álmatlan macska. És egy roppant bűnbánó varázsló. Aligha ez lesz az a nyugodt este, amit terveztetek.", "4. szint · Minden játékosnak"],
+    ["A sárkány utolsó vacsorája", "Egy sárkány vacsorára hív benneteket. Az evőeszköz ezüst, a vendégek gyanúsak, és valaki biztosan szerepel az étlapon.", "5. szint · Szerepjáték és rejtély"],
+    ["Só és csillagok peremén", "Kialudt a világítótorony az ismert tengerek határán. Szálljatok fel a Kóbor Pintyre, és kövessétek a térképet, amely az árral együtt változik.", "3. szint · Kezdőknek is"],
+  ];
   samples.forEach((s, index) => {
     const table = new Record(app.findCollectionByNameOrId("tables"));
     table.load({ event: event.id, title: s[0], art: s[1], intro: s[2], gm: s[3], system: s[4], level: s[5], capacity: s[6], position: index, details: "### Your evening at the table\nExpect a mix of exploration, curious characters, and a little dice-fuelled danger. This is a complete, self-contained story: no campaign commitment.\n\n- Characters and dice are provided, or bring your favourite set.\n- We'll explain the rules as we go. New players are very welcome.\n- About 4 hours, with a break to refill your mug.\n- We use a pause / open-door safety approach. Share any boundaries with your GM before play.\n\n**Demo only:** these adventures, hosts, venue, and attendees are entirely fictional." });
+    const [titleHu, introHu, levelHu] = hungarian[index];
+    table.load({ titleHu, introHu, levelHu, detailsHu: "### Mire számíthatsz az asztalnál?\nFelfedezés, különös szereplők és egy kis kockadobással járó veszély vár. A történet egyetlen este alatt lezárul, így nem kell kampányra elköteleződnöd.\n\n- Karaktereket és kockákat biztosítunk, de saját készletet is hozhatsz.\n- Játék közben elmagyarázzuk a szabályokat. Kezdőket is szívesen látunk.\n- Körülbelül négy óra játék, közben egy kis szünettel.\n- Bármikor kérhetsz szünetet vagy kiléphetsz. A határaidat játék előtt is jelezheted a mesélőnek.\n\n**Bemutató:** a kalandok, a mesélők, a helyszín és a résztvevők kitaláltak." });
     app.save(table);
     for (let n = 0; n < s[7]; n++) {
       const booking = new Record(app.findCollectionByNameOrId("bookings"));

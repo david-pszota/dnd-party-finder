@@ -1,16 +1,19 @@
-export type Gathering = { id: string; title: string; date: string; time: string; venue: string; published: boolean };
+export type Gathering = { id: string; title: string; titleHu: string; date: string; time: string; timeHu: string; venue: string; venueHu: string; published: boolean };
 export type Adventure = {
   id: string; event: string; title: string; system: string; intro: string; details: string;
   gm: string; level: string; capacity: number; position: number; free: number; art: string; image: string;
+  titleHu: string; systemHu: string; introHu: string; detailsHu: string; levelHu: string;
 };
 export type Booking = { id: string; event: string; table: string; nickname: string; realName: string; email: string };
 export type PublicAdventure = Adventure & { nicknames: string[] };
-export type PublicState = { welcome: string; facebook: string; demo: boolean; event: Gathering | null; tables: PublicAdventure[] };
-export type StaffState = { welcome: string; facebook: string; demo: boolean; events: Gathering[]; tables: Adventure[]; bookings: Booking[] };
+type Welcome = { welcome: string; welcomeHu: string; facebook: string; demo: boolean };
+export type PublicState = Welcome & { event: Gathering | null; tables: PublicAdventure[] };
+export type StaffState = Welcome & { events: Gathering[]; tables: Adventure[]; bookings: Booking[] };
 
 export class RequestError extends Error {
   status: number;
-  constructor(message: string, status: number) { super(message); this.status = status; }
+  code?: string;
+  constructor(message: string, status: number, code?: string) { super(message); this.status = status; this.code = code; }
 }
 
 export async function api<T>(path: string, options: RequestInit = {}, token = ''): Promise<T> {
@@ -24,10 +27,10 @@ export async function api<T>(path: string, options: RequestInit = {}, token = ''
     throw new RequestError('The server returned an unexpected response. Please try again or contact the hosts.', response.status);
   }
   const data = await response.json();
-  if (!response.ok) throw new RequestError(data.message || 'Something went wrong. Please try again.', response.status);
+  if (!response.ok) throw new RequestError(data.message || 'Something went wrong. Please try again.', response.status, data.data?.reservation?.code);
   return data as T;
 }
 
-export function dateLabel(date: string, short = false) {
-  return new Intl.DateTimeFormat('en', { weekday: short ? undefined : 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+export function dateLabel(date: string, short = false, locale = 'en') {
+  return new Intl.DateTimeFormat(locale, { weekday: short ? undefined : 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
 }

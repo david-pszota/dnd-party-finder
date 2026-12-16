@@ -1,11 +1,11 @@
-import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { spawn, execFileSync } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { pocketbase } from '../scripts/pocketbase.mjs';
 
-export async function fixture({ demo = false } = {}) {
+export async function fixture({ demo = false, legacy = false } = {}) {
   await mkdir(resolve('.local'), { recursive: true });
   const dir = await mkdtemp(resolve('.local/test-'));
   const portServer = createServer().listen(0, '127.0.0.1');
@@ -39,7 +39,18 @@ export async function fixture({ demo = false } = {}) {
     child.kill('SIGTERM');
     await exited;
   }
-  try { await start(); } catch (err) { await stop(); await rm(dir, { recursive: true, force: true }); throw err; }
+  try {
+    if (legacy) {
+      const migrations = resolve(dir, 'legacy_migrations');
+      const hooks = resolve(dir, 'empty_hooks');
+      await mkdir(migrations);
+      await mkdir(hooks);
+      await copyFile('pb_migrations/1765800000_tavern.js', resolve(migrations, '1765800000_tavern.js'));
+      await copyFile('tests/fixtures/1765800000z_legacy_data.js', resolve(migrations, '1765800000z_legacy_data.js'));
+      execFileSync(pocketbase(), ['migrate', 'up', `--dir=${dir}`, `--migrationsDir=${migrations}`, `--hooksDir=${hooks}`]);
+    }
+    await start();
+  } catch (err) { await stop(); await rm(dir, { recursive: true, force: true }); throw err; }
   async function request(path, { method = 'GET', body, token, raw = false } = {}) {
     const headers = {};
     if (token) headers.Authorization = token;

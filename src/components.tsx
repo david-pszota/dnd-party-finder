@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Dices, ArrowUpRight, Bold, Italic, List, Heading2 } from 'lucide-react';
 
-export function Brand() {
-  return <a className="brand" href="/" aria-label="The Rolling Tavern home"><span className="brand-mark"><Dices size={27} strokeWidth={1.5} /></span><span>THE ROLLING<span>TAVERN</span></span></a>;
+export function Brand({ label = 'The Rolling Tavern home' }: { label?: string }) {
+  return <a className="brand" href="/" aria-label={label}><span className="brand-mark"><Dices size={27} strokeWidth={1.5} /></span><span>THE ROLLING<span>TAVERN</span></span></a>;
 }
 
 export function RichText({ children }: { children: string }) {
@@ -57,6 +57,6 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>;
 }
 
-export function Footer() {
-  return <footer><Brand /><p>Good company. Great stories. A place at the table.</p><a href="/admin">Behind the bar <ArrowUpRight size={14} /></a><small>Independent community meetup. Not affiliated with Wizards of the Coast.</small></footer>;
+export function Footer({ text }: { text: { home: string; tagline: string; staff: string; independent: string } }) {
+  return <footer><Brand label={text.home} /><p>{text.tagline}</p><a href="/admin">{text.staff} <ArrowUpRight size={14} /></a><small>{text.independent}</small></footer>;
 }

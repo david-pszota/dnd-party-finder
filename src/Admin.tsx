@@ -58,7 +58,7 @@ export function Admin() {
         {message && <Notice><Check size={16} /> {message}</Notice>}
         {!state && !error && <p role="status">Opening the ledger…</p>}
         {state && <><div className="admin-tabs" role="group" aria-label="Staff sections"><button aria-pressed={tab === 'events'} onClick={() => setTab('events')}><Dices size={17} /> Gatherings & rosters</button><button aria-pressed={tab === 'welcome'} onClick={() => setTab('welcome')}><Eye size={17} /> Welcome board</button></div>
-          {tab === 'welcome' ? <WelcomeForm state={state} mutate={mutate} busy={busy} /> : <div className="admin-layout"><aside className="event-sidebar"><h2>The gathering ledger</h2><button className="button outline full-width" onClick={() => setSelected('new')}><Plus size={16} /> New gathering</button><div className="event-list">{state.events.map((item) => <button key={item.id} className={selected === item.id ? 'selected' : ''} onClick={() => setSelected(item.id)}><span className={`status-tag ${item.published ? 'published' : ''}`}>{item.published ? 'Public now' : 'Staff only'}</span><strong>{item.title}</strong><span>{dateLabel(item.date, true)}</span></button>)}</div><p className="form-help">Only one gathering can be public. Publishing another keeps this one's tables and rosters safely in the ledger.</p></aside>
+          {tab === 'welcome' ? <WelcomeForm state={state} mutate={mutate} busy={busy} /> : <div className="admin-layout"><aside className="event-sidebar"><h2>The gathering ledger</h2><button className="button outline full-width" onClick={() => setSelected('new')}><Plus size={16} /> New gathering</button><div className="event-list">{state.events.map((item) => <button key={item.id} className={selected === item.id ? 'selected' : ''} onClick={() => setSelected(item.id)}><span className={`status-tag ${item.published ? 'published' : ''}`}>{item.published ? 'Public now' : 'Staff only'}</span><strong>{item.title || item.titleHu}</strong><span>{dateLabel(item.date, true)}</span></button>)}</div><p className="form-help">Only one gathering can be public. Publishing another keeps this one's tables and rosters safely in the ledger.</p></aside>
             <section className="event-workspace" aria-label="Selected gathering"><EventForm key={selected} event={event} mutate={mutate} busy={busy} onCreated={setSelected} />
               {event && <><div className="board-heading"><h2>Tables & guest lists</h2><span><Users size={14} /> {state.bookings.filter((b) => b.event === event.id).length} reservations</span></div><p className="form-help">Guest contact details are private to staff. Cancelling removes the reservation and immediately frees the seat.</p>
                 {state.tables.filter((t) => t.event === event.id).map((table) => <StaffTable key={table.id} table={table} bookings={state.bookings.filter((b) => b.table === table.id)} mutate={mutate} busy={busy} />)}
@@ -72,15 +72,17 @@ export function Admin() {
 }
 
 function WelcomeForm({ state, mutate, busy }: { state: StaffState; mutate: Mutate; busy: boolean }) {
-  const [preview, setPreview] = useState(state.welcome);
+  const [preview, setPreview] = useState({ en: state.welcome, hu: state.welcomeHu });
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     try { await mutate('/api/tavern/settings', { method: 'PUT', body: JSON.stringify(Object.fromEntries(data)) }); } catch { /* Shared error banner reports the failure. */ }
   }
-  return <section className="welcome-editor staff-panel"><div><h2>The welcome board</h2><p>Set the tone for the evening. This appears above the public adventures.</p></div><form onSubmit={submit} onInput={(e) => { const form = e.currentTarget; setPreview(String(new FormData(form).get('welcome') || '')); }}>
-    <MarkdownEditor name="welcome" label="Welcome message" initial={state.welcome} /><Field label="Facebook event link (optional)"><input name="facebook" type="url" defaultValue={state.facebook} maxLength={500} placeholder="https://www.facebook.com/events/…" /></Field><button className="button primary" disabled={busy}><Save size={16} /> Save welcome board</button>
-  </form><div className="welcome-preview"><span className="eyebrow">FORMATTED PREVIEW</span><RichText>{preview}</RichText></div></section>;
+  return <section className="welcome-editor staff-panel"><div><h2>The welcome board</h2><p>English is optional. When it is missing, guests see the Hungarian message.</p></div><form onSubmit={submit} onInput={(e) => { const data = new FormData(e.currentTarget); setPreview({ en: String(data.get('welcome') || ''), hu: String(data.get('welcomeHu') || '') }); }}>
+    <MarkdownEditor name="welcomeHu" label="Welcome message (Hungarian)" initial={state.welcomeHu} />
+    <MarkdownEditor name="welcome" label="Welcome message (English, optional)" initial={state.welcome} />
+    <Field label="Facebook event link (optional)"><input name="facebook" type="url" defaultValue={state.facebook} maxLength={500} placeholder="https://www.facebook.com/events/…" /></Field><button className="button primary" disabled={busy}><Save size={16} /> Save welcome board</button>
+  </form><div className="welcome-preview"><span className="eyebrow">FORMATTED PREVIEW · HUNGARIAN</span><RichText>{preview.hu || preview.en}</RichText></div><div className="welcome-preview"><span className="eyebrow">FORMATTED PREVIEW · ENGLISH</span><RichText>{preview.en || preview.hu}</RichText></div></section>;
 }
 
 function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; mutate: Mutate; busy: boolean; onCreated: (id: string) => void }) {
@@ -97,13 +99,25 @@ function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; muta
     try { await mutate(`/api/tavern/events/${event!.id}/publish`, { method: 'POST', body: JSON.stringify({ published: !event!.published }) }); setPublishConfirm(false); } catch { /* Shared error banner reports the failure. */ }
   }
   return <div className="staff-panel"><div className="panel-title"><h2>{event ? 'Gathering details' : 'A new chapter'}</h2><span className={`status-tag ${event?.published ? 'published' : ''}`}>{event?.published ? 'Public now' : 'Staff only'}</span></div>
-    <form onSubmit={submit}><Field label="Gathering name"><input name="title" defaultValue={event?.title} required maxLength={120} placeholder="The Midwinter Gathering" /></Field><div className="form-columns"><Field label="Date"><input name="date" type="date" defaultValue={event?.date} required /></Field><Field label="Time (include local timezone if needed)"><input name="time" defaultValue={event?.time} required maxLength={80} placeholder="16:00 – 21:00 CET" /></Field></div><Field label="Venue"><input name="venue" defaultValue={event?.venue} required maxLength={160} /></Field><div className="form-buttons"><button className="button primary" disabled={busy}><Save size={16} />{event ? 'Save details' : 'Create draft'}</button>{event && <button type="button" className="button outline" disabled={busy} onClick={() => setPublishConfirm(!publishConfirm)}><Eye size={16} />{event.published ? 'Unpublish' : 'Publish gathering'}</button>}</div></form>
+    <form onSubmit={submit}>
+      <p className="form-help">English is optional. Guests see Hungarian when an English field is blank. Existing English-only copy is still used when Hungarian is missing.</p>
+      <Field label="Date"><input name="date" type="date" defaultValue={event?.date} required /></Field>
+      <div className="form-columns">
+        <Field label="Gathering name (Hungarian)"><input name="titleHu" defaultValue={event?.titleHu} maxLength={120} /></Field>
+        <Field label="Gathering name (English, optional)"><input name="title" defaultValue={event?.title} maxLength={120} /></Field>
+        <Field label="Time (Hungarian)"><input name="timeHu" defaultValue={event?.timeHu} maxLength={80} placeholder="16:00 – 21:00 CET" /></Field>
+        <Field label="Time (English, optional)"><input name="time" defaultValue={event?.time} maxLength={80} /></Field>
+        <Field label="Venue (Hungarian)"><input name="venueHu" defaultValue={event?.venueHu} maxLength={160} /></Field>
+        <Field label="Venue (English, optional)"><input name="venue" defaultValue={event?.venue} maxLength={160} /></Field>
+      </div>
+      <div className="form-buttons"><button className="button primary" disabled={busy}><Save size={16} />{event ? 'Save details' : 'Create draft'}</button>{event && <button type="button" className="button outline" disabled={busy} onClick={() => setPublishConfirm(!publishConfirm)}><Eye size={16} />{event.published ? 'Unpublish' : 'Publish gathering'}</button>}</div>
+    </form>
     {publishConfirm && <div className="inline-confirm"><p>{event?.published ? 'Hide this gathering from guests? Existing reservations are kept.' : 'Publish the saved gathering and its tables? Any current public gathering becomes staff-only. Save any edited details first.'}</p><button className="button primary small" disabled={busy} onClick={() => void publish()}>Confirm {event?.published ? 'unpublish' : 'publish'}</button><button className="text-button" onClick={() => setPublishConfirm(false)}>Never mind</button></div>}
   </div>;
 }
 
 function StaffTable({ table, bookings, mutate, busy }: { table: Adventure; bookings: Booking[]; mutate: Mutate; busy: boolean }) {
-  return <div className="staff-panel"><div className="panel-title"><div><span className="eyebrow">{table.system} · GM {table.gm}</span><h3>{table.title}</h3></div><span className="seat-pill">{table.free}/{table.capacity} free</span></div><details className="table-edit"><summary>Edit adventure <ChevronRight size={16} /></summary><TableForm key={`${table.id}-${table.title}-${table.capacity}-${table.image}`} table={table} eventId={table.event} mutate={mutate} busy={busy} /></details>
+  return <div className="staff-panel"><div className="panel-title"><div><span className="eyebrow">{table.system || table.systemHu} · GM {table.gm}</span><h3>{table.title || table.titleHu}</h3></div><span className="seat-pill">{table.free}/{table.capacity} free</span></div><details className="table-edit"><summary>Edit adventure <ChevronRight size={16} /></summary><TableForm key={`${table.id}-${table.title}-${table.capacity}-${table.image}`} table={table} eventId={table.event} mutate={mutate} busy={busy} /></details>
     <details className="roster-details" open><summary><Users size={16} /> Private roster <span>{bookings.length}</span></summary>{!bookings.length ? <p className="form-help">A fresh party is waiting to happen. No reservations yet.</p> : <ul className="roster-list">{bookings.map((booking) => <RosterRow key={booking.id} booking={booking} mutate={mutate} busy={busy} />)}</ul>}</details>
   </div>;
 }
@@ -129,12 +143,21 @@ function TableForm({ table, eventId, mutate, busy }: { table?: Adventure; eventI
   }
   const wrap = (label: string, children: ReactNode) => <Field label={label}>{children}</Field>;
   return <form className="table-form" onSubmit={submit}>
-    {wrap('Adventure title', <input name="title" required defaultValue={table?.title} maxLength={120} />)}
-    <div className="form-columns">{wrap('Game system / type', <input name="system" required defaultValue={table?.system || 'D&D 5e'} maxLength={80} />)}{wrap('GM name', <input name="gm" required defaultValue={table?.gm} maxLength={80} />)}</div>
-    {wrap('Short introduction', <textarea name="intro" required defaultValue={table?.intro} maxLength={400} rows={3} />)}
-    {wrap('Level & experience', <input name="level" defaultValue={table?.level} maxLength={80} placeholder="Level 3 · Beginner friendly" />)}
+    <p className="form-help">English is optional. Guests see Hungarian when an English field is blank. Existing English-only copy is still used when Hungarian is missing.</p>
+    <div className="form-columns">
+      {wrap('Adventure title (Hungarian)', <input name="titleHu" defaultValue={table?.titleHu} maxLength={120} />)}
+      {wrap('Adventure title (English, optional)', <input name="title" defaultValue={table?.title} maxLength={120} />)}
+      {wrap('Game system / type (Hungarian)', <input name="systemHu" defaultValue={table?.systemHu ?? 'D&D 5e'} maxLength={80} />)}
+      {wrap('Game system / type (English, optional)', <input name="system" defaultValue={table?.system} maxLength={80} />)}
+      {wrap('Short introduction (Hungarian)', <textarea name="introHu" defaultValue={table?.introHu} maxLength={400} rows={3} />)}
+      {wrap('Short introduction (English, optional)', <textarea name="intro" defaultValue={table?.intro} maxLength={400} rows={3} />)}
+      {wrap('Level & experience (Hungarian)', <input name="levelHu" defaultValue={table?.levelHu} maxLength={80} />)}
+      {wrap('Level & experience (English, optional)', <input name="level" defaultValue={table?.level} maxLength={80} />)}
+    </div>
+    {wrap('GM name', <input name="gm" required defaultValue={table?.gm} maxLength={80} />)}
     <div className="form-columns">{wrap('Seats (1–20)', <input name="capacity" type="number" min={1} max={20} required defaultValue={table?.capacity || 6} />)}{wrap('Board order (0–99)', <input name="position" type="number" min={0} max={99} required defaultValue={table?.position || 0} />)}</div>
-    <MarkdownEditor name="details" label="Expanded adventure details" initial={table?.details} />
+    <MarkdownEditor name="detailsHu" label="Expanded adventure details (Hungarian)" initial={table?.detailsHu} />
+    <MarkdownEditor name="details" label="Expanded adventure details (English, optional)" initial={table?.details} />
     {wrap('House illustration', <select name="art" defaultValue={table?.art || 'forest'}><option value="forest">The whispering woods</option><option value="moon">The peculiar moon</option><option value="dragon">The dragon's supper</option><option value="sea">The salt & stars</option><option value="tower">The old watchtower</option></select>)}
     {wrap('Or upload an illustration (JPEG, PNG, WebP · 5 MB max)', <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />)}
     {table?.image && <label className="checkbox-field"><input name="removeImage" type="checkbox" value="true" /> Remove uploaded image and use the house illustration</label>}

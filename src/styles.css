@@ -2231,3 +2231,30 @@ footer small {
     align-items: flex-start;
   }
 }
+.language-switch {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.language-switch button {
+  border: 0;
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 4px 9px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.language-switch button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+
+@media (max-width: 660px) {
+  .header-inner nav:has(.language-switch) > a {
+    display: none;
+  }
+}
