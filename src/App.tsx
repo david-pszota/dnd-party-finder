@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Dices, HeartHandshake, MapPin, Sparkles, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, CalendarDays, Check, Clock3, Dices, HeartHandshake, MapPin, Sparkles, Users } from 'lucide-react';
 import { Brand, Field, Footer, LanguageSwitch, Notice, RichText } from './components';
 import { api, dateLabel } from './types';
 import type { PublicAdventure, PublicState } from './types';
@@ -86,7 +86,6 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
   const title = authored(locale, table.title, table.titleHu);
   const keywords = authored(locale, table.keywords, table.keywordsHu).split(',').filter(Boolean);
   const [expanded, setExpanded] = useState(false);
-  const [reserving, setReserving] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ cause: unknown } | null>(null);
   const [invalid, setInvalid] = useState<'invalid_fields' | 'invalid_email' | null>(null);
@@ -94,7 +93,7 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
   const formRef = useRef<HTMLFormElement>(null);
   const confirmationRef = useRef<HTMLDivElement>(null);
   const full = table.free === 0;
-  useEffect(() => { if (reserving) formRef.current?.querySelector('input')?.focus(); }, [reserving]);
+  useEffect(() => { if (expanded) formRef.current?.querySelector('input')?.focus(); }, [expanded]);
   useEffect(() => { if (confirmed) confirmationRef.current?.focus(); }, [confirmed]);
   async function reserve(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -112,29 +111,24 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
       const result = await api<{ table: PublicAdventure }>('/api/tavern/reserve', { method: 'POST', body: JSON.stringify({ table: table.id, nickname: data.get('nickname'), realName: data.get('realName'), email: data.get('email') }) });
       setConfirmed(String(data.get('nickname')).trim());
       form.reset();
-      setReserving(false);
       onBooked(result.table);
     } catch (err) { setError({ cause: err }); refresh(); }
     finally { setPending(false); }
   }
   return <article className={`adventure-card art-${table.art}`}>
     <div className="card-art"><img src={table.image || `/art/${table.art}.svg`} alt="" loading="lazy" /><span className="table-number">{t.table} {String(index + 1).padStart(2, '0')}</span><span className="system-tag">{authored(locale, table.system, table.systemHu)}</span></div>
-    <div className="card-body"><div className="card-kicker"><span>{t.gm} · {table.gm}</span><span className={`availability ${full ? 'is-full' : table.free <= 2 ? 'is-low' : ''}`}><span className="live-dot" />{full ? t.complete : t.free(table.free, table.capacity)}</span></div>
-      <h3>{title}</h3><p className="card-intro">{authored(locale, table.intro, table.introHu)}</p>
+    <div className="card-body"><div className="card-kicker"><span className="level">{authored(locale, table.level, table.levelHu) || t.allWelcome}</span><span className={`availability ${full ? 'is-full' : table.free <= 2 ? 'is-low' : ''}`}><span className="live-dot" />{full ? t.complete : t.free(table.free, table.capacity)}</span></div>
+      <h3>{title}</h3><p className="card-gm">{t.gm} · {table.gm}</p><p className="card-intro">{authored(locale, table.intro, table.introHu)}</p>
       {keywords.length > 0 && <ul className="table-keywords" role="list" aria-label={t.keywords}>{keywords.map((keyword) => <li key={keyword}>{keyword}</li>)}</ul>}
-      <div className="level"><Sparkles size={14} />{authored(locale, table.level, table.levelHu) || t.allWelcome}</div>
-      <div className="card-actions"><button className="details-toggle" aria-expanded={expanded} aria-controls={`details-${table.id}`} onClick={() => { if (!expanded) refresh(); setExpanded(!expanded); }}>{t.details} <ChevronDown size={16} className={expanded ? 'rotated' : ''} /></button><button className={`button small ${full ? 'muted' : 'primary'}`} disabled={full || !!confirmed} onClick={() => setReserving(!reserving)} aria-expanded={reserving} aria-controls={`reserve-${table.id}`}>{confirmed ? <><Check size={16} /> {t.saved}</> : full ? t.full : <>{t.saveSeat} <ArrowRight size={15} /></>}</button></div>
-      <div id={`details-${table.id}`} hidden={!expanded} className="table-details">
-        {expanded && <>
-          <RichText>{authored(locale, table.details, table.detailsHu) || t.noDetails}</RichText>
-          <div className="table-party">
-            <h4>{t.party}</h4>
-            {table.nicknames.length ? <ul role="list">{table.nicknames.map((nickname, i) => <li key={`${i}:${nickname}`}>{nickname}</li>)}</ul> : <p>{t.noNicknames}</p>}
-          </div>
-        </>}
-      </div>
-      <div id={`reserve-${table.id}`} hidden={!reserving} className="reservation-panel">
-        <div className="form-heading"><h4>{t.formTitle}</h4><button type="button" className="icon-button" aria-label={t.closeForm} onClick={() => setReserving(false)}><X size={18} /></button></div>
+      <div className="card-description"><RichText>{authored(locale, table.details, table.detailsHu) || t.noDetails}</RichText></div>
+      <div className="card-actions"><button type="button" className="button small primary full-width" aria-expanded={expanded} aria-controls={`registration-${table.id}`} onClick={() => { if (!expanded) refresh(); setExpanded(!expanded); }}>{t.registration}</button></div>
+      <div id={`registration-${table.id}`} hidden={!expanded} className="registration-details">
+        <div className="table-party">
+          <h4>{t.party}</h4>
+          {table.nicknames.length ? <ul role="list">{table.nicknames.map((nickname, i) => <li key={`${i}:${nickname}`}>{nickname}</li>)}</ul> : <p>{t.noNicknames}</p>}
+        </div>
+        {!full && !confirmed && <div className="reservation-panel">
+        <div className="form-heading"><h4>{t.formTitle}</h4></div>
         <p>{t.privacy}</p>
         <form ref={formRef} onSubmit={reserve} noValidate>
           <Field label={t.nickname}><input name="nickname" autoComplete="nickname" required maxLength={60} placeholder={t.nicknamePlaceholder} aria-describedby={`nickname-help-${table.id}`} /></Field>
@@ -144,10 +138,12 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
           <p className="form-help">{t.formHelp}</p>
           {invalid && <Notice error>{t[invalid]}</Notice>}
           {error && <Notice error>{publicError(error.cause, locale)}</Notice>}
-          <button type="submit" className="button primary full-width" disabled={pending}>{pending ? t.saving : t.submit}<ArrowRight size={16} /></button>
+          <button type="submit" className="button primary full-width" disabled={pending}>{pending ? t.saving : t.submit}</button>
         </form>
+        </div>}
+        {full && !confirmed && <p className="registration-full">{t.full}</p>}
+        {confirmed && <div className="confirmation" role="status" tabIndex={-1} ref={confirmationRef}><Check size={26} /><div><h4>{t.confirmed(confirmed)}</h4><p>{t.confirmation(title)}</p></div></div>}
       </div>
-      {confirmed && <div className="confirmation" role="status" tabIndex={-1} ref={confirmationRef}><Check size={26} /><div><h4>{t.confirmed(confirmed)}</h4><p>{t.confirmation(title)}</p></div></div>}
     </div>
   </article>;
 }
