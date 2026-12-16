@@ -1,25 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Dices, HeartHandshake, MapPin, Sparkles, Users, X } from 'lucide-react';
-import { Brand, Field, Footer, Notice, RichText } from './components';
+import { Brand, Field, Footer, LanguageSwitch, Notice, RichText } from './components';
 import { api, dateLabel } from './types';
 import type { PublicAdventure, PublicState } from './types';
 import { Admin } from './Admin';
-import { authored, copy, localeKey, publicError } from './locale';
+import { authored, copy, publicError, useLanguage } from './locale';
 import type { Locale } from './locale';
 
 export function App() {
   const isAdmin = location.pathname.replace(/\/$/, '') === '/admin';
-  useEffect(() => {
-    if (isAdmin) { document.documentElement.lang = 'en'; document.title = 'The Rolling Tavern · Staff'; }
-  }, [isAdmin]);
   return isAdmin ? <Admin /> : <PublicBoard />;
 }
 
 function PublicBoard() {
-  const [locale, setLocale] = useState<Locale>(() => {
-    try { return localStorage.getItem(localeKey) === 'en' ? 'en' : 'hu'; } catch { return 'hu'; }
-  });
+  const { locale, chooseLanguage } = useLanguage();
   const t = copy[locale];
   const [state, setState] = useState<PublicState | null>(null);
   const [error, setError] = useState<{ cause: unknown; initial: boolean } | null>(null);
@@ -28,10 +23,6 @@ function PublicBoard() {
     document.documentElement.lang = locale;
     document.title = t.title;
   }, [locale, t.title]);
-  function chooseLanguage(next: Locale) {
-    setLocale(next);
-    try { localStorage.setItem(localeKey, next); } catch { /* Switching still works when storage is disabled. */ }
-  }
   async function load(initial = false) {
     const id = ++requestId.current;
     try {
@@ -55,7 +46,7 @@ function PublicBoard() {
   return <>
     <a className="skip-link" href="#adventures">{t.skip}</a>
     {state?.demo && <div className="demo-strip">{t.demo} <a href="/admin">{t.staffDemo} <ArrowUpRight size={12} /></a></div>}
-    <header className="site-header"><div className="container header-inner"><Brand label={t.home} /><nav aria-label={t.nav}><a href="#how-it-works">{t.how}</a><a href="#adventures" className="nav-cta">{t.findSeat} <ArrowUpRight size={16} /></a><div className="language-switch" role="group" aria-label={t.language}><button type="button" lang="hu" aria-pressed={locale === 'hu'} onClick={() => chooseLanguage('hu')}>Magyar</button><button type="button" lang="en" aria-pressed={locale === 'en'} onClick={() => chooseLanguage('en')}>English</button></div></nav></div></header>
+    <header className="site-header"><div className="container header-inner"><Brand label={t.home} /><nav aria-label={t.nav}><a href="#how-it-works">{t.how}</a><a href="#adventures" className="nav-cta">{t.findSeat} <ArrowUpRight size={16} /></a><LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
     <main>
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy"><div className="eyebrow"><span className="little-star">✦</span> {t.guild}</div>

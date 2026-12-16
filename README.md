@@ -36,7 +36,7 @@ The launcher downloads the pinned PocketBase release for the local architecture 
 
 ### Staff workflow
 
-The public board starts in Hungarian. Guests can switch between Magyar and English at any time; their browser remembers the choice. Staff can enter Hungarian and optional English for the welcome, event and adventure copy. Fallback is per field: an empty English field shows the Hungarian text even on the English board; existing English-only copy remains available in both languages until staff adds Hungarian. Dates and booking records are shared, not translated or duplicated.
+The public board and staff interface start in Hungarian. The Magyar / English switch is shared between both pages and remembered in the browser. Staff can enter Hungarian and optional English for the welcome, event and adventure copy. Fallback is per field: an empty English field shows the Hungarian text even on the English board; existing English-only copy remains available in both languages until staff adds Hungarian. Dates and booking records are shared, not translated or duplicated.
 
 1. Sign in at `/admin`. Create a gathering with a date, local time/timezone and venue.
 2. Add 4–5 adventures (or another sensible number), usually 5–6 seats each. Set GM, game type, intro, experience guidance, details, illustration/upload and ordering.

@@ -2,6 +2,12 @@ import { useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Dices, ArrowUpRight, Bold, Italic, List, Heading2 } from 'lucide-react';
+import { copy } from './locale';
+import type { Locale } from './locale';
+
+export function LanguageSwitch({ locale, chooseLanguage }: { locale: Locale; chooseLanguage: (locale: Locale) => void }) {
+  return <div className="language-switch" role="group" aria-label={copy[locale].language}><button type="button" lang="hu" aria-pressed={locale === 'hu'} onClick={() => chooseLanguage('hu')}>Magyar</button><button type="button" lang="en" aria-pressed={locale === 'en'} onClick={() => chooseLanguage('en')}>English</button></div>;
+}
 
 export function Brand({ label = 'The Rolling Tavern home' }: { label?: string }) {
   return <a className="brand" href="/" aria-label={label}><span className="brand-mark"><Dices size={27} strokeWidth={1.5} /></span><span>THE ROLLING<span>TAVERN</span></span></a>;
@@ -19,7 +25,7 @@ export function RichText({ children }: { children: string }) {
   >{children}</ReactMarkdown></div>;
 }
 
-export function MarkdownEditor({ name, label, initial = '', maxLength = 12000 }: { name: string; label: string; initial?: string; maxLength?: number }) {
+export function MarkdownEditor({ name, label, initial = '', maxLength = 12000, locale = 'en' }: { name: string; label: string; initial?: string; maxLength?: number; locale?: Locale }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   function insert(before: string, after = '') {
@@ -36,16 +42,16 @@ export function MarkdownEditor({ name, label, initial = '', maxLength = 12000 }:
   }
   return <fieldset className="markdown-editor">
     <legend>{label}</legend>
-    <div className="editor-tools" aria-label="Formatting">
-      <button type="button" onClick={() => insert('**', '**')} aria-label="Bold"><Bold size={16} /></button>
-      <button type="button" onClick={() => insert('*', '*')} aria-label="Italic"><Italic size={16} /></button>
-      <button type="button" onClick={() => insert('\n### ')} aria-label="Heading"><Heading2 size={16} /></button>
-      <button type="button" onClick={() => insert('\n- ')} aria-label="Bullet list"><List size={16} /></button>
-      <span>Markdown · no HTML or images</span>
+    <div className="editor-tools" aria-label={locale === 'hu' ? 'Formázás' : 'Formatting'}>
+      <button type="button" onClick={() => insert('**', '**')} aria-label={locale === 'hu' ? 'Félkövér' : 'Bold'}><Bold size={16} /></button>
+      <button type="button" onClick={() => insert('*', '*')} aria-label={locale === 'hu' ? 'Dőlt' : 'Italic'}><Italic size={16} /></button>
+      <button type="button" onClick={() => insert('\n### ')} aria-label={locale === 'hu' ? 'Címsor' : 'Heading'}><Heading2 size={16} /></button>
+      <button type="button" onClick={() => insert('\n- ')} aria-label={locale === 'hu' ? 'Felsorolás' : 'Bullet list'}><List size={16} /></button>
+      <span>{locale === 'hu' ? 'Markdown · HTML és képek nélkül' : 'Markdown · no HTML or images'}</span>
     </div>
     <label className="sr-only" htmlFor={id}>{label}</label>
     <textarea id={id} ref={ref} name={name} defaultValue={initial} rows={6} maxLength={maxLength} />
-    <small>Use **bold**, *italic*, lists, or [link text](https://…). Formatting appears on the public board.</small>
+    <small>{locale === 'hu' ? 'Használj **félkövér**, *dőlt* szöveget, felsorolást vagy [hivatkozást](https://…). A formázás a nyilvános oldalon jelenik meg.' : 'Use **bold**, *italic*, lists, or [link text](https://…). Formatting appears on the public board.'}</small>
   </fieldset>;
 }
 

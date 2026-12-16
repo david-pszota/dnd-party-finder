@@ -1,7 +1,19 @@
 import { RequestError } from './types';
+import { useState } from 'react';
 
 export type Locale = 'hu' | 'en';
 export const localeKey = 'tavern-language';
+
+export function useLanguage() {
+  const [locale, setLocale] = useState<Locale>(() => {
+    try { return localStorage.getItem(localeKey) === 'en' ? 'en' : 'hu'; } catch { return 'hu'; }
+  });
+  function chooseLanguage(next: Locale) {
+    setLocale(next);
+    try { localStorage.setItem(localeKey, next); } catch { /* The current page still switches without storage. */ }
+  }
+  return { locale, chooseLanguage };
+}
 
 export function authored(locale: Locale, en = '', hu = '') {
   return locale === 'hu' ? hu || en : en || hu;
