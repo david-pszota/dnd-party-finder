@@ -77,16 +77,16 @@ Request limits: 5 MB per uploaded illustration, about 5.3 MB for the whole multi
 
 ### Demo server with caddy-docker-proxy
 
-`docker-compose.yml` is an alternative for an existing caddy-docker-proxy on the external Docker network `caddy`. It builds the same unseeded app, persists `/app/pb_data`, publishes no host port, and routes `tavern.zerone.ijavid.eu` via Caddy labels with the same API/dashboard restrictions and request-size limit as `Caddyfile.example`. Ensure DNS, HTTPS and the external network are already configured, and the proxy is attached to that network and allows label discovery.
+`docker-compose.yaml` is an alternative for an existing caddy-docker-proxy on the external Docker network `caddy`. It builds the same unseeded app, persists `/app/pb_data`, publishes no host port, and routes `tavern.zerone.ijavid.eu` via Caddy labels with the same API/dashboard restrictions and request-size limit as `Caddyfile.example`. This deployment config is on `master` and `golya-tavern`; the file with the same name on `main` is local-only. Ensure DNS, HTTPS and the external network are already configured, and the proxy is attached to that network and allows label discovery.
 
 ```sh
-docker compose -f docker-compose.yml config
-docker compose -f docker-compose.yml up -d --build
+docker compose -f docker-compose.yaml config
+docker compose -f docker-compose.yaml up -d --build
 ```
 
-For later updates, SSH into the server and run `./update.sh` from the demo server checkout. It pulls the checked-out branch from its configured upstream with `--ff-only`, then rebuilds and starts the Caddy-backed stack in the background. A failed pull stops the script before Docker runs. The existing named volume is kept; back it up before updating.
+For later updates, SSH into the server and run `./update.sh` from the demo server checkout. If upgrading from the old `docker-compose.yml` filename, run `git pull --ff-only` once before invoking the updated script. The script pulls the checked-out branch from its configured upstream with `--ff-only`, then rebuilds and starts the Caddy-backed stack in the background. A failed pull stops the script before Docker runs. The existing named volume is kept; back it up before updating.
 
-The demo-server file does not create fictional sample data or include credentials. For staff access, supply your own bootstrap values in `.env` as above, use `-f docker-compose.yml` for both startup and the subsequent `up -d --force-recreate`, and then remove those values. Use the same `-f docker-compose.yml` on maintenance and backup commands below; do not run both Compose variants for the same installation. `compose.yaml` remains the host-loopback option and must also be selected explicitly with `-f`.
+The demo-server file does not create fictional sample data or include credentials. For staff access, supply your own bootstrap values in `.env` as above, use `-f docker-compose.yaml` for startup, then remove those values and use the same file with `up -d --force-recreate`. Use `-f docker-compose.yaml` on maintenance and backup commands below; do not run both Compose variants for the same installation. `compose.yaml` remains the host-loopback option and can be selected explicitly with `-f`.
 
 The `caddy` network is a trusted boundary: any container on it can bypass Caddy and access PocketBase directly, including its dashboard, and could spoof forwarded client IPs. Restrict its membership to trusted containers. The loopback SSH-forward maintenance instructions below do not apply without a temporary, private host binding or another secured administrative access path.
 
