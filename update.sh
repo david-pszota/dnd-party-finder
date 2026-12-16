@@ -3,4 +3,4 @@ set -eu
 
 cd "$(dirname "$0")"
 git pull --ff-only
-docker compose -f docker-compose.yml up -d --build
+docker compose -f docker-compose.yaml up -d --build
