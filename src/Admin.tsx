@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Dices, Eye, LockKeyhole, LogOut, Plus, Save, Users } from 'lucide-react';
-import { Brand, Field, LanguageSwitch, MarkdownEditor, Notice, RichText } from './components';
+import { ArrowLeft, Check, ChevronRight, Dices, Eye, LockKeyhole, LogOut, Plus, Save, Users } from 'lucide-react';
+import { Field, LanguageSwitch, MarkdownEditor, Notice, RichText } from './components';
 import { api, dateLabel, RequestError } from './types';
 import type { Adventure, Booking, Gathering, StaffState } from './types';
 import { authored, copy, useLanguage } from './locale';
@@ -81,7 +81,7 @@ function AdminContent({ locale, chooseLanguage }: { locale: Locale; chooseLangua
   }} onInputCapture={(e) => {
     const input = e.target;
     if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement) input.setCustomValidity('');
-  }}><header className="site-header"><div className="container header-inner"><Brand label={copy[locale].home} /><nav aria-label={copy[locale].nav}><a href="/"><ArrowUpRight size={16} /> {t("Public board")}</a>{token && <button className="text-button" onClick={logout}><LogOut size={15} /> {t("Sign out")}</button>}<LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
+  }}><header className="site-header"><div className="container header-inner"><a className="header-home" href="/">{t("Public board")}</a><nav aria-label={copy[locale].nav}>{token && <button className="text-button" onClick={logout}><LogOut size={15} /> {t("Sign out")}</button>}<LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
     {!token ? <main className="login-wrap"><div className="login-art"><img src="/art/tavern.svg" alt="" /><span>{t("The stories start here.")}</span></div><section className="login-card"><span className="eyebrow"><LockKeyhole size={15} /> {t("STAFF ENTRANCE")}</span><h1>{t("Behind the bar.")}</h1><p>{t("A little preparation. A lot of adventure.")}<br />{t("Sign in to get the next gathering ready.")}</p><form onSubmit={login}><Field label={t("Username")}><input name="username" required autoComplete="username" maxLength={60} /></Field><Field label={t("Password")}><input name="password" type="password" required autoComplete="current-password" /></Field>{error && <Notice error>{adminError(locale, error.cause, error.login)}</Notice>}<button className="button primary full-width" disabled={busy}>{busy ? t("Opening the door…") : t("Enter the staff room")}<ChevronRight size={17} /></button></form><small>{t("For invited admins and GMs only. Need access? Ask your event host. There is no public registration.")}</small><a className="back-link" href="/"><ArrowLeft size={14} /> {t("Back to the quest board")}</a></section></main>
       : <main className="container admin-main"><div className="section-top"><div><span className="eyebrow">{t("THE INNKEEPER'S DESK")}</span><h1>{t("Make room for adventure.")}</h1></div><span className="staff-badge"><LockKeyhole size={14} /> {t("Trusted staff")}</span></div>
         {state?.demo && <Notice>{t("Synthetic demo · All hosts, attendees, and events are fictional. Demo login: innkeeper / DemoOnly!Tavern2027.")}</Notice>}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Dices, HeartHandshake, MapPin, Sparkles, Users, X } from 'lucide-react';
-import { Brand, Field, Footer, LanguageSwitch, Notice, RichText } from './components';
+import { Field, Footer, LanguageSwitch, Notice, RichText } from './components';
 import { api, dateLabel } from './types';
 import type { PublicAdventure, PublicState } from './types';
 import { Admin } from './Admin';
@@ -46,7 +46,7 @@ function PublicBoard() {
   return <>
     <a className="skip-link" href="#adventures">{t.skip}</a>
     {state?.demo && <div className="demo-strip">{t.demo} <a href="/admin">{t.staffDemo} <ArrowUpRight size={12} /></a></div>}
-    <header className="site-header"><div className="container header-inner"><Brand label={t.home} /><nav aria-label={t.nav}><a href="#how-it-works">{t.how}</a><a href="#adventures" className="nav-cta">{t.findSeat} <ArrowUpRight size={16} /></a><LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
+    <header className="site-header"><div className="container header-inner"><a className="header-home" href="/">{t.headerHome}</a><nav aria-label={t.nav}><a href="#how-it-works">{t.how}</a><a href="#adventures" className="nav-cta">{t.findSeat} <ArrowUpRight size={16} /></a><LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
     <main>
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy"><div className="eyebrow"><span className="little-star">✦</span> {t.guild}</div>
@@ -55,7 +55,7 @@ function PublicBoard() {
           <a className="button primary" href="#adventures">{t.findAdventure} <ArrowDown size={17} /></a>
           <div className="hero-footnote"><span className="avatar-stack" aria-hidden="true"><span>M</span><span>R</span><span>J</span></span><span>{t.heroNote}</span></div>
         </div>
-        <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /><span className="art-caption">{t.artCaption}</span></div>
+        <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /></div>
       </section>
       <section id="how-it-works" className="how-strip" aria-label={t.how}><div className="container how-inner">
         <div><span className="step-no">01</span><Dices size={22} /><span>{t.step1}<span>{t.step1Note}</span></span></div>

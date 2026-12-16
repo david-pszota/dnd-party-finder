@@ -11,6 +11,8 @@ try {
   await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
   await expect(page.getByRole('heading', { name: 'A pult mögött.' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Nyelv' })).toBeVisible();
+  await expect(page.locator('.site-header .brand')).toHaveCount(0);
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Nyilvános oldal' })).toBeVisible();
   await page.getByRole('button', { name: 'Belépés a szervezői felületre' }).click();
   assert.equal(await page.getByLabel('Felhasználónév').evaluate((input) => input.validationMessage), 'Ellenőrizd ezt a mezőt.');
   await page.getByLabel('Felhasználónév').fill('testkeeper');
@@ -29,6 +31,7 @@ try {
   for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overflow at ${width}px`);
+    await expect(page.locator('.site-header').getByRole('link', { name: 'Nyilvános oldal' })).toBeVisible();
   }
   await expect(page.getByRole('button', { name: 'Kijelentkezés' })).toBeVisible();
   await page.getByRole('button', { name: 'Foglalás lemondása' }).first().click();

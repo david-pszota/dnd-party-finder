@@ -165,6 +165,16 @@ h3 {
   gap: 18px;
 }
 
+.header-home {
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.header-home:hover {
+  color: var(--rust);
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -256,6 +266,7 @@ h3 {
 
 .hero h1 {
   margin: 21px 0 23px;
+  white-space: nowrap;
 }
 
 .hero-copy>p {
@@ -350,28 +361,13 @@ h3 {
 }
 
 .hero-art {
-  position: relative;
-  padding: 14px 14px 32px;
-  border: 1px solid #cfd2c2;
-  border-radius: 3px;
-  background: #eeeee3;
+  min-width: 0;
 }
 
 .hero-art>img {
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
-}
-
-.art-caption {
-  position: absolute;
-  bottom: 10px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 8px;
-  letter-spacing: 2.6px;
-  color: #7f8774;
 }
 
 .how-strip {
@@ -1674,13 +1670,6 @@ footer small {
   .hero-footnote {
     display: none;
   }
-  .hero-art {
-    padding: 8px 8px 26px;
-  }
-  .art-caption {
-    font-size: 6px;
-    letter-spacing: 1px;
-  }
   .how-inner {
     gap: 10px;
     padding-top: 18px;
@@ -1891,7 +1880,7 @@ footer small {
     font-size: 8px;
   }
   .hero h1 {
-    font-size: 46px;
+    font-size: clamp(32px, 11vw, 46px);
     letter-spacing: -1.8px;
     margin: 18px 0;
   }
@@ -1905,11 +1894,6 @@ footer small {
   }
   .hero-art {
     margin: 0 28px;
-    padding: 11px 11px 28px;
-  }
-  .art-caption {
-    font-size: 6px;
-    letter-spacing: 1.5px;
   }
   .how-inner {
     gap: 4px;
