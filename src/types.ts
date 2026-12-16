@@ -3,6 +3,7 @@ export type Adventure = {
   id: string; event: string; title: string; system: string; intro: string; details: string;
   gm: string; level: string; capacity: number; position: number; free: number; art: string; image: string;
   titleHu: string; systemHu: string; introHu: string; detailsHu: string; levelHu: string;
+  keywords: string; keywordsHu: string;
 };
 export type Booking = { id: string; event: string; table: string; nickname: string; realName: string; email: string };
 export type PublicAdventure = Adventure & { nicknames: string[] };

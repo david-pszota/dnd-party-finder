@@ -39,6 +39,8 @@ const hu: Record<string, string> = {
   'Game system / type (Hungarian)': 'Játékrendszer / típus (magyar)', 'Game system / type (English, optional)': 'Játékrendszer / típus (angol, nem kötelező)',
   'Short introduction (Hungarian)': 'Rövid ismertető (magyar)', 'Short introduction (English, optional)': 'Rövid ismertető (angol, nem kötelező)',
   'Level & experience (Hungarian)': 'Szint és tapasztalat (magyar)', 'Level & experience (English, optional)': 'Szint és tapasztalat (angol, nem kötelező)',
+  'Keywords (Hungarian, optional)': 'Kulcsszavak (magyar, nem kötelező)', 'Keywords (English, optional)': 'Kulcsszavak (angol, nem kötelező)',
+  'Separate keywords with commas. They appear on the public adventure card.': 'A kulcsszavakat vesszővel válaszd el. A nyilvános kalandkártyán jelennek meg.',
   'GM name': 'Mesélő neve', 'Seats (1–20)': 'Helyek száma (1–20)', 'Board order (0–99)': 'Sorrend a táblán (0–99)',
   'Expanded adventure details (Hungarian)': 'Kaland részletes leírása (magyar)', 'Expanded adventure details (English, optional)': 'Kaland részletes leírása (angol, nem kötelező)',
   'House illustration': 'Beépített illusztráció', 'The whispering woods': 'A suttogó erdő', 'The peculiar moon': 'A különös hold', "The dragon's supper": 'A sárkány vacsorája',

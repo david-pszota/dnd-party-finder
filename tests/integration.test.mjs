@@ -13,6 +13,8 @@ test('upgrading prior English-only content preserves its copy, settings and acti
   const [table] = board.tables;
   assert.equal(table.details, '**Original details**');
   assert.equal(table.detailsHu, '');
+  assert.equal(table.keywords, '');
+  assert.equal(table.keywordsHu, '');
   assert.equal(table.free, 0);
   assert.deepEqual(table.nicknames, ['Original nickname']);
   assert.doesNotMatch(JSON.stringify(board), /legacy@example\.invalid|Original Contact/);
@@ -21,6 +23,32 @@ test('upgrading prior English-only content preserves its copy, settings and acti
   assert.equal(response.data.data.reservation.code, 'full');
   const { data: staff } = await f.request('/api/tavern/staff', { token: f.token });
   assert.equal(staff.bookings[0].email, 'legacy@example.invalid');
+});
+
+test('optional table keywords are editable and only public for published tables', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const staff = (path, method, body) => f.request(path, { method, body, token: f.token });
+  const { data: event } = await staff('/api/tavern/events', 'POST', eventInput);
+  const { status, data: table } = await staff('/api/tavern/tables', 'POST', {
+    ...tableInput, event: event.id, keywordsHu: ' Rejtély, , Kezdőbarát, Rejtély ',
+  });
+  assert.equal(status, 201);
+  assert.equal(table.keywordsHu, 'Rejtély,Kezdőbarát');
+  assert.equal(table.keywords, '');
+  assert.deepEqual((await f.request('/api/tavern/public')).data.tables, []);
+  const path = `/api/tavern/tables/${table.id}`;
+  assert.equal((await staff(path, 'PUT', { ...tableInput, keywords: 'a'.repeat(241) })).status, 400);
+  assert.equal((await staff(path, 'PUT', { ...tableInput, keywords: 'Mystery, Beginners welcome' })).status, 200);
+  assert.equal((await staff(`/api/tavern/events/${event.id}/publish`, 'POST', { published: true })).status, 200);
+  await f.restart();
+  const [published] = (await f.request('/api/tavern/public')).data.tables;
+  assert.equal(published.keywords, 'Mystery,Beginners welcome');
+  assert.equal(published.keywordsHu, 'Rejtély,Kezdőbarát');
+  assert.equal((await staff(path, 'PUT', { ...tableInput, keywords: '', keywordsHu: ' , ' })).status, 200);
+  const [cleared] = (await f.request('/api/tavern/public')).data.tables;
+  assert.equal(cleared.keywords, '');
+  assert.equal(cleared.keywordsHu, '');
 });
 
 test('booking invariants, privacy, uploads, publication and persistence on real PocketBase', { timeout: 90000 }, async (t) => {

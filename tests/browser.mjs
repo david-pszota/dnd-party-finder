@@ -29,6 +29,7 @@ try {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to adventures' })).toBeFocused();
   await expect(page.locator('.adventure-card')).toHaveCount(4);
+  await expect(page.getByRole('list', { name: 'Keywords', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Table full', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'The finer details' }).first().click();
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
@@ -88,6 +89,7 @@ try {
   await page.getByLabel('Short introduction (Hungarian)', { exact: true }).fill('Kitalált kaland a böngészős ellenőrzéshez.');
   await page.getByLabel('Seats (1–20)', { exact: true }).fill('2');
   await page.getByLabel('Expanded adventure details (Hungarian)', { exact: true }).fill('**Hozd a képzeleted!** A goblinokat mi hozzuk.');
+  await page.getByLabel('Keywords (Hungarian, optional)', { exact: true }).fill('Rejtély, <b>Kaland</b>');
   await page.getByLabel('Or upload an illustration (JPEG, PNG, WebP · 5 MB max)', { exact: true }).setInputFiles({
     name: 'synthetic.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6k9sAAAAASUVORK5CYII=', 'base64'),
@@ -106,6 +108,9 @@ try {
   await expect(guest.locator('.event-ticket')).toContainText('16:00–21:00 CET');
   await expect(guest.locator('.adventure-card')).toContainText('Kitalált kaland a böngészős ellenőrzéshez.');
   await expect(guest.locator('.adventure-card')).toHaveCount(1);
+  const tags = guest.getByRole('list', { name: 'Keywords', exact: true });
+  await expect(tags.getByRole('listitem')).toHaveText(['Rejtély', '<b>Kaland</b>']);
+  await expect(tags.locator('b')).toHaveCount(0);
   const details = guest.getByRole('button', { name: 'The finer details' });
   const party = guest.locator('.table-party');
   await details.click();
@@ -119,6 +124,7 @@ try {
   await guest.getByLabel('Real name (optional)', { exact: true }).fill('Synthetic Browser Person');
   await guest.getByLabel('Email', { exact: true }).fill('browser@example.invalid');
   await guest.getByRole('button', { name: 'Magyar' }).click();
+  await expect(guest.getByRole('list', { name: 'Kulcsszavak', exact: true }).getByRole('listitem')).toHaveText(['Rejtély', '<b>Kaland</b>']);
   await expect(guest.getByLabel('Becenév', { exact: true })).toHaveValue(nickname);
   await guest.getByLabel('E-mail-cím', { exact: true }).fill('bad-email');
   await guest.getByRole('button', { name: 'Ott leszek!' }).click();
