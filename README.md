@@ -84,7 +84,7 @@ docker compose -f docker-compose.yaml config
 docker compose -f docker-compose.yaml up -d --build
 ```
 
-For later updates, SSH into the server and run `./update.sh` from the demo server checkout. If upgrading from the old `docker-compose.yml` filename, run `git pull --ff-only` once before invoking the updated script. The script pulls the checked-out branch from its configured upstream with `--ff-only`, then rebuilds and starts the Caddy-backed stack in the background. A failed pull stops the script before Docker runs. The existing named volume is kept; back it up before updating.
+For later updates, SSH into the server and run `./update.sh` from the demo server checkout. If that checkout still has the old `docker-compose.yml` filename, run `git pull --ff-only` once to install the new updater before invoking it. The script fast-forwards the checked-out branch from its configured upstream and then uses the freshly pulled updater to rebuild and start the Caddy-backed stack in the background. A failed pull stops the script before Docker runs. The existing named volume is kept; back it up before updating.
 
 The demo-server file does not create fictional sample data or include credentials. For staff access, supply your own bootstrap values in `.env` as above, use `-f docker-compose.yaml` for startup, then remove those values and use the same file with `up -d --force-recreate`. Use `-f docker-compose.yaml` on maintenance and backup commands below; do not run both Compose variants for the same installation. `compose.yaml` remains the host-loopback option and can be selected explicitly with `-f`.
 
