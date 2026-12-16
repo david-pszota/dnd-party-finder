@@ -1,0 +1,142 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture, eventInput, tableInput } from './helpers.mjs';
+
+test('booking invariants, privacy, uploads, publication and persistence on real PocketBase', { timeout: 90000 }, async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const staff = (path, method, body) => f.request(path, { method, body, token: f.token });
+  const reserve = (table, email, nickname = 'Synthetic guest') => f.request('/api/tavern/reserve', { method: 'POST', body: { table, email, nickname, realName: 'Synthetic Person' } });
+  let event, table, secondTable, winner;
+  await t.test('production starts empty, staff role is not a superuser, all raw collections are locked', async () => {
+    const initial = await f.request('/api/tavern/public');
+    assert.equal(initial.data.demo, false);
+    assert.equal(initial.data.event, null);
+    assert.deepEqual(initial.data.tables, []);
+    assert.equal((await f.request('/api/tavern/staff')).status, 401);
+    for (const collection of ['staff', 'events', 'tables', 'bookings', 'tavern']) {
+      assert.equal((await f.request(`/api/collections/${collection}/records`)).status, 403);
+      assert.equal((await staff(`/api/collections/${collection}/records`, 'GET')).status, 403);
+    }
+    assert.equal((await f.request('/api/collections/staff/records', { method: 'POST', body: { username: 'attacker', password: 'NotAllowed!2027', passwordConfirm: 'NotAllowed!2027' } })).status, 403);
+    assert.equal((await staff('/api/settings', 'GET')).status, 403);
+    assert.equal((await f.request('/api/tavern/events', { method: 'POST', body: eventInput })).status, 401);
+  });
+
+  await t.test('simultaneous normalized duplicates across different tables create only one booking', async (t) => {
+    const f = await fixture();
+    t.after(() => f.close());
+    const staff = (path, method, body) => f.request(path, { method, body, token: f.token });
+    const event = (await staff('/api/tavern/events', 'POST', eventInput)).data;
+    const tables = await Promise.all(['One', 'Two'].map((title) => staff('/api/tavern/tables', 'POST', { ...tableInput, title, capacity: 6, event: event.id })));
+    await staff(`/api/tavern/events/${event.id}/publish`, 'POST', { published: true });
+    const responses = await Promise.all(Array.from({ length: 6 }, (_, index) => f.request('/api/tavern/reserve', {
+      method: 'POST', body: { table: tables[index % 2].data.id, email: index % 2 ? '  SAME@Example.invalid ' : 'same@example.invalid', nickname: 'Synthetic duplicate' },
+    })));
+    assert.equal(responses.filter((r) => r.status === 201).length, 1, JSON.stringify(responses));
+    assert.equal(responses.filter((r) => r.status === 409).length, 5, JSON.stringify(responses));
+    assert.equal((await staff('/api/tavern/staff', 'GET')).data.bookings.length, 1);
+  });
+  await t.test('drafts stay private and validate input; tables can be created as multipart forms', async () => {
+    const created = await staff('/api/tavern/events', 'POST', eventInput);
+    assert.equal(created.status, 201);
+    event = created.data;
+    assert.equal((await staff('/api/tavern/events', 'POST', { ...eventInput, date: '2027-02-30' })).status, 400);
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ ...tableInput, event: event.id })) form.set(key, String(value));
+    const createdTable = await staff('/api/tavern/tables', 'POST', form);
+    assert.equal(createdTable.status, 201, JSON.stringify(createdTable) + f.logs());
+    table = createdTable.data;
+    secondTable = (await staff('/api/tavern/tables', 'POST', { ...tableInput, event: event.id, title: 'Second table', capacity: 3, art: 'moon' })).data;
+    assert.ok(secondTable.id);
+    assert.equal((await f.request('/api/tavern/public')).data.event, null);
+    assert.equal((await reserve(table.id, 'draft@example.invalid')).status, 404);
+    assert.equal((await f.request(`/api/collections/tables/records/${table.id}`)).status, 403);
+  });
+  await t.test('private uploads cannot be fetched until published; unsafe image types are rejected', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6k9sAAAAASUVORK5CYII=', 'base64');
+    const form = new FormData();
+    for (const [key, value] of Object.entries(tableInput)) form.set(key, String(value));
+    form.set('image', new Blob([png], { type: 'image/png' }), 'synthetic.png');
+    const uploaded = await staff(`/api/tavern/tables/${table.id}`, 'PUT', form);
+    assert.equal(uploaded.status, 200, JSON.stringify(uploaded));
+    table = uploaded.data;
+    assert.ok(table.image);
+    assert.equal((await f.request(table.image, { raw: true })).status, 404);
+    assert.equal((await f.request(table.image, { raw: true, token: f.token })).status, 200);
+    const filename = table.image.split('/').at(-1);
+    const raw = await f.request(`/api/collections/tables/records/${table.id}`, { raw: true });
+    assert.equal(raw.status, 403);
+    assert.notEqual((await f.request(`/api/files/tables/${table.id}/${filename}`, { raw: true })).status, 200);
+    const invalid = new FormData();
+    for (const [key, value] of Object.entries(tableInput)) invalid.set(key, String(value));
+    invalid.set('image', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'], { type: 'image/svg+xml' }), 'unsafe.svg');
+    assert.equal((await staff(`/api/tavern/tables/${table.id}`, 'PUT', invalid)).status, 400);
+    assert.equal((await staff(`/api/tavern/events/${event.id}/publish`, 'POST', { published: true })).status, 200);
+    const response = await f.request(table.image, { raw: true });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    assert.match(response.headers.get('cache-control'), /no-store/);
+  });
+  await t.test('six simultaneous contenders for the last seat produce one booking, not an oversell', async () => {
+    const responses = await Promise.all(Array.from({ length: 6 }, (_, index) => reserve(table.id, `racer-${index}@example.invalid`)));
+    assert.equal(responses.filter((r) => r.status === 201).length, 1, JSON.stringify(responses));
+    assert.equal(responses.filter((r) => r.status === 409).length, 5, JSON.stringify(responses));
+    const state = (await staff('/api/tavern/staff', 'GET')).data;
+    assert.equal(state.bookings.length, 1);
+    winner = state.bookings[0];
+    const board = (await f.request('/api/tavern/public')).data;
+    assert.equal(board.tables.find((r) => r.id === table.id).free, 0);
+    const json = JSON.stringify(board);
+    for (const secret of [winner.email, winner.nickname, winner.realName, winner.id, '"bookings"', '"email"', '"nickname"', '"realName"']) assert.equal(json.includes(secret), false, secret);
+  });
+  await t.test('normalized email is unique across tables; capacity cannot be lowered below bookings', async () => {
+    const duplicate = await reserve(secondTable.id, `  ${winner.email.toUpperCase()}  `);
+    assert.equal(duplicate.status, 409);
+    assert.match(duplicate.data.message, /already has a seat/);
+    assert.equal((await staff(`/api/tavern/tables/${table.id}`, 'PUT', { ...tableInput, capacity: 0 })).status, 400);
+    assert.equal((await staff(`/api/tavern/tables/${table.id}`, 'PUT', { ...tableInput, capacity: 2 })).status, 200);
+    const another = await reserve(table.id, 'other@example.invalid');
+    assert.equal(another.status, 201);
+    const lowered = await staff(`/api/tavern/tables/${table.id}`, 'PUT', { ...tableInput, capacity: 1 });
+    assert.equal(lowered.status, 400);
+    assert.match(lowered.data.message, /cannot be lower/);
+    assert.equal((await reserve(secondTable.id, 'bad-email')).status, 400);
+  });
+  await t.test('cancellation is staff-only, frees the seat, and allows rebooking', async () => {
+    assert.equal((await f.request(`/api/tavern/bookings/${winner.id}`, { method: 'DELETE' })).status, 401);
+    assert.equal((await staff(`/api/tavern/bookings/${winner.id}`, 'DELETE')).status, 200);
+    assert.equal((await f.request('/api/tavern/public')).data.tables.find((r) => r.id === table.id).free, 1);
+    assert.equal((await reserve(secondTable.id, winner.email)).status, 201);
+    assert.equal((await staff(`/api/tavern/bookings/${winner.id}`, 'DELETE')).status, 404);
+  });
+  await t.test('only one event is public; old roster stays private; email can book a new event', async () => {
+    const next = (await staff('/api/tavern/events', 'POST', { ...eventInput, title: 'Next synthetic event', date: '2027-03-20' })).data;
+    assert.equal((await staff(`/api/tavern/events/${next.id}/publish`, 'POST', { published: true })).status, 400);
+    const nextTable = (await staff('/api/tavern/tables', 'POST', { ...tableInput, event: next.id })).data;
+    assert.equal((await staff(`/api/tavern/events/${next.id}/publish`, 'POST', { published: true })).status, 200);
+    const publicState = (await f.request('/api/tavern/public')).data;
+    assert.equal(publicState.event.id, next.id);
+    assert.equal(publicState.tables.length, 1);
+    assert.equal(publicState.tables[0].id, nextTable.id);
+    assert.equal((await f.request(table.image, { raw: true })).status, 404);
+    assert.equal((await reserve(nextTable.id, winner.email)).status, 201);
+    const state = (await staff('/api/tavern/staff', 'GET')).data;
+    assert.equal(state.events.filter((e) => e.published).length, 1);
+    assert.equal(state.events.length, 2);
+    assert.equal(state.bookings.length, 3);
+  });
+  await t.test('welcome accepts rich text but rejects non-Facebook and unsafe URLs', async () => {
+    assert.equal((await staff('/api/tavern/settings', 'PUT', { welcome: '**Hello** <script>alert(1)</script>', facebook: 'javascript:alert(1)' })).status, 400);
+    assert.equal((await staff('/api/tavern/settings', 'PUT', { welcome: '**Synthetic welcome**', facebook: 'https://facebook.com.attacker.invalid/events/123' })).status, 400);
+    assert.equal((await staff('/api/tavern/settings', 'PUT', { welcome: '**Synthetic welcome**', facebook: 'https://www.facebook.com/events/123' })).status, 200);
+  });
+  await t.test('restart preserves events, bookings, settings, staff authentication, and uploaded files', async () => {
+    const before = (await staff('/api/tavern/staff', 'GET')).data;
+    await f.restart();
+    const after = (await staff('/api/tavern/staff', 'GET')).data;
+    assert.deepEqual(after, before);
+    assert.equal((await f.request(table.image, { raw: true, token: f.token })).status, 200);
+    assert.equal((await f.request('/api/tavern/public')).data.welcome, '**Synthetic welcome**');
+  });
+});

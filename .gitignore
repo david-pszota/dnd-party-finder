@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.local/
+pb_data/
+.env
+*.tsbuildinfo
+test-results/

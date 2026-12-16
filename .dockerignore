@@ -1,0 +1,8 @@
+.git
+.local
+node_modules
+dist
+pb_data
+.env
+*.tsbuildinfo
+test-results

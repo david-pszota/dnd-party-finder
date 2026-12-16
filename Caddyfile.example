@@ -1,0 +1,19 @@
+# Host Caddy terminates HTTPS; the container is bound only to host loopback.
+gathering.example.com {
+	encode zstd gzip
+	request_body {
+		max_size 6MB
+	}
+	# Only the application API, staff password login, and health are public.
+	@allowed_api path /api/tavern/* /api/health /api/collections/staff/auth-with-password
+	handle @allowed_api {
+		reverse_proxy 127.0.0.1:8090
+	}
+	@internal path /api/* /_ /_/*
+	handle @internal {
+		respond "Not found" 404
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8090
+	}
+}

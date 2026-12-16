@@ -1,0 +1,30 @@
+{
+  "name": "the-rolling-tavern",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "backend": "node scripts/serve.mjs",
+    "demo": "node scripts/serve.mjs --demo",
+    "test": "node --test --test-concurrency=1 tests/integration.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:docker": "node tests/docker.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2"
+  }
+}

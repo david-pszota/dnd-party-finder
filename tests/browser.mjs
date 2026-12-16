@@ -1,0 +1,127 @@
+import { chromium, expect } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+import { fixture } from './helpers.mjs';
+
+const f = await fixture({ demo: true });
+const shots = resolve(process.env.TAVERN_SCREENSHOT_DIR || 'test-results/screenshots');
+await mkdir(shots, { recursive: true });
+let browser;
+try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto(f.base);
+  await expect(page.getByRole('heading', { name: 'The Midwinter Gathering' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to adventures' })).toBeFocused();
+  await expect(page.locator('.adventure-card')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Table full', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'The finer details' }).first().click();
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole('heading', { name: 'Your evening at the table' })).toBeVisible();
+  await page.getByRole('button', { name: 'The finer details' }).first().click();
+  assert.equal(await page.locator('img').evaluateAll((images) => images.every((img) => img.complete && img.naturalWidth > 0)), true);
+  await page.screenshot({ path: `${shots}/tavern-desktop.png`, fullPage: true });
+  for (const width of [375, 481, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overflow at ${width}px`);
+    await expect(page.getByRole('heading', { name: 'The Midwinter Gathering' })).toBeVisible();
+    if (width === 375) {
+      await page.screenshot({ path: `${shots}/tavern-mobile.png` });
+      await page.locator('.adventure-card').first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${shots}/tavern-mobile-board.png` });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.goto(`${f.base}/admin`);
+  await page.getByLabel('Username', { exact: true }).fill('testkeeper');
+  await page.getByLabel('Password', { exact: true }).fill('SyntheticTest!2027');
+  await page.getByRole('button', { name: 'Enter the staff room' }).click();
+  await expect(page.getByRole('heading', { name: 'Make room for adventure.' })).toBeVisible();
+  await expect(page.getByText('sample-0-0@example.invalid', { exact: true })).toBeVisible();
+  await page.screenshot({ path: `${shots}/tavern-staff.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Welcome board', exact: true }).click();
+  await page.getByLabel('Welcome message', { exact: true }).fill('Hello tavern');
+  await page.getByLabel('Welcome message', { exact: true }).evaluate((el) => el.setSelectionRange(0, 5));
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await expect(page.locator('.welcome-preview strong')).toHaveText('Hello');
+  const unsafe = '**Synthetic welcome**\n\n<script>window.xss = 1</script>\n\n[bad](javascript:alert(1))\n\n![remote](https://example.invalid/tracker.png)';
+  await page.getByLabel('Welcome message', { exact: true }).fill(unsafe);
+  await expect(page.locator('.welcome-preview strong')).toHaveText('Synthetic welcome');
+  assert.equal(await page.locator('.welcome-preview script, .welcome-preview img, .welcome-preview a').count(), 0);
+  await page.getByRole('button', { name: 'Save welcome board' }).click();
+  await expect(page.getByRole('status').last()).toContainText('updated');
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await guest.goto(f.base);
+  await expect(guest.locator('.welcome strong')).toHaveText('Synthetic welcome');
+  assert.equal(await guest.evaluate(() => window.xss), undefined);
+  await page.getByRole('button', { name: 'Gatherings & rosters' }).click();
+  await page.getByRole('button', { name: 'New gathering', exact: true }).click();
+  await page.getByLabel('Gathering name', { exact: true }).fill('Browser test gathering');
+  await page.getByLabel('Date', { exact: true }).fill('2027-04-17');
+  await page.getByLabel('Time (include local timezone if needed)', { exact: true }).fill('16:00–21:00 CET');
+  await page.getByLabel('Venue', { exact: true }).fill('Synthetic Browser Room');
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByRole('heading', { name: 'Tables & guest lists' })).toBeVisible();
+  await page.getByText('Add an adventure', { exact: true }).click();
+  await page.getByLabel('Adventure title', { exact: true }).fill('A Browser Full of Goblins');
+  await page.getByLabel('GM name', { exact: true }).fill('Synthetic GM');
+  await page.getByLabel('Short introduction', { exact: true }).fill('A purely synthetic one-shot for browser verification.');
+  await page.getByLabel('Seats (1–20)', { exact: true }).fill('2');
+  await page.getByLabel('Expanded adventure details', { exact: true }).fill('**Bring your imagination.** We provide the goblins.');
+  await page.getByLabel('Or upload an illustration (JPEG, PNG, WebP · 5 MB max)', { exact: true }).setInputFiles({
+    name: 'synthetic.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6k9sAAAAASUVORK5CYII=', 'base64'),
+  });
+  await page.getByRole('button', { name: 'Add adventure', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A Browser Full of Goblins' })).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByRole('heading', { name: 'The Midwinter Gathering' })).toBeVisible();
+  await page.getByRole('button', { name: 'Publish gathering', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm publish', exact: true }).click();
+  await expect(page.getByRole('status').last()).toContainText('published');
+  await guest.reload();
+  await expect(guest.getByRole('heading', { name: 'Browser test gathering' })).toBeVisible();
+  await expect(guest.locator('.adventure-card')).toHaveCount(1);
+  await guest.getByRole('button', { name: 'Save my seat' }).click();
+  await expect(guest.getByLabel('Nickname', { exact: true })).toBeFocused();
+  await guest.getByLabel('Nickname', { exact: true }).fill('Browser adventurer');
+  await guest.getByLabel('Real name (optional)', { exact: true }).fill('Synthetic Browser Person');
+  await guest.getByLabel('Email', { exact: true }).fill('browser@example.invalid');
+  await guest.getByRole('button', { name: 'Count me in' }).click();
+  await expect(guest.getByRole('heading', { name: "You're in, Browser adventurer!" })).toBeVisible();
+  await expect(guest.locator('.availability')).toHaveText('1 of 2 seats free');
+  await expect(guest.getByRole('button', { name: 'Seat saved' })).toBeDisabled();
+  await guest.screenshot({ path: `${shots}/tavern-reservation.png`, fullPage: true });
+  await guest.reload();
+  await guest.getByRole('button', { name: 'Save my seat' }).click();
+  await guest.getByLabel('Nickname', { exact: true }).fill('Duplicate');
+  await guest.getByLabel('Email', { exact: true }).fill('BROWSER@example.invalid');
+  await guest.getByRole('button', { name: 'Count me in' }).click();
+  await expect(guest.getByRole('alert')).toContainText('already has a seat');
+  await page.reload();
+  await expect(page.getByText('browser@example.invalid', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel seat' }).click();
+  await page.getByRole('button', { name: 'Yes, cancel' }).click();
+  await expect(page.getByText('browser@example.invalid', { exact: true })).toHaveCount(0);
+  await guest.reload();
+  await expect(guest.locator('.availability')).toHaveText('2 of 2 seats free');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Behind the bar.' })).toBeVisible();
+  await guest.route('**/api/tavern/reserve', (route) => route.abort());
+  await guest.getByRole('button', { name: 'Save my seat' }).click();
+  await guest.getByLabel('Nickname', { exact: true }).fill('Offline');
+  await guest.getByLabel('Email', { exact: true }).fill('offline@example.invalid');
+  await guest.getByRole('button', { name: 'Count me in' }).click();
+  await expect(guest.getByRole('alert')).toContainText('Check your connection');
+  assert.deepEqual(errors, []);
+  console.log(`Browser verification passed: desktop/mobile layouts, local art, full table, inline details, staff login/drafts/publishing, rich-text XSS handling, reservations, duplicates, cancellation, logout and network errors. Screenshots: ${shots}`);
+} finally {
+  await browser?.close();
+  await f.close();
+}
