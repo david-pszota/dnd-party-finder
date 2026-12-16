@@ -57,7 +57,7 @@ function PublicBoard() {
         <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /></div>
       </section>
       <section className="container gathering" id="adventures" aria-labelledby="gathering-title">
-        <div className="section-top event-heading"><div><div className="eyebrow"><span className="little-star">✦</span> {t.board}</div><h2 id="gathering-title">{authored(locale, state?.event?.title, state?.event?.titleHu) || t.next}</h2></div>{state?.facebook ? <a className="rsvp-reminder" target="_blank" rel="noopener noreferrer" href={state.facebook}>{t.rsvp}</a> : <span className="rsvp-reminder">{t.rsvp}</span>}</div>
+        <div className="section-top event-heading"><div><p className="event-kicker">{t.board}</p><h2 id="gathering-title">{authored(locale, state?.event?.title, state?.event?.titleHu) || t.next}</h2></div>{state?.facebook ? <a className="rsvp-reminder" target="_blank" rel="noopener noreferrer" href={state.facebook}>{t.rsvp}</a> : <span className="rsvp-reminder">{t.rsvp}</span>}</div>
         {error && <Notice error>{!error.initial && `${t.refreshError} `}{publicError(error.cause, locale)} <button className="text-button" onClick={() => void load(!state)}>{state ? t.refresh : t.retry}</button></Notice>}
         {!state && !error && <div className="loading" role="status"><Dices size={25} /> {t.loading}</div>}
         {state && <>
