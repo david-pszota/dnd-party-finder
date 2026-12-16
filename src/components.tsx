@@ -1,16 +1,12 @@
 import { useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Dices, ArrowUpRight, Bold, Italic, List, Heading2 } from 'lucide-react';
+import { ArrowUpRight, Bold, Italic, List, Heading2 } from 'lucide-react';
 import { copy } from './locale';
 import type { Locale } from './locale';
 
 export function LanguageSwitch({ locale, chooseLanguage }: { locale: Locale; chooseLanguage: (locale: Locale) => void }) {
   return <div className="language-switch" role="group" aria-label={copy[locale].language}><button type="button" lang="hu" aria-pressed={locale === 'hu'} onClick={() => chooseLanguage('hu')}>Magyar</button><button type="button" lang="en" aria-pressed={locale === 'en'} onClick={() => chooseLanguage('en')}>English</button></div>;
-}
-
-export function Brand({ label = 'Golya Tavern home' }: { label?: string }) {
-  return <a className="brand" href="/" aria-label={label}><span className="brand-mark"><Dices size={27} strokeWidth={1.5} /></span><span>GOLYA<span>TAVERN</span></span></a>;
 }
 
 export function RichText({ children }: { children: string }) {
@@ -63,6 +59,6 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>;
 }
 
-export function Footer({ text }: { text: { home: string; tagline: string; staff: string; independent: string } }) {
-  return <footer><Brand label={text.home} /><p>{text.tagline}</p><a href="/admin">{text.staff} <ArrowUpRight size={14} /></a><small>{text.independent}</small></footer>;
+export function Footer({ text }: { text: { brand: string; tagline: string; staff: string; independent: string } }) {
+  return <footer><a className="header-home" href="/">{text.brand}</a><p>{text.tagline}</p><a href="/admin">{text.staff} <ArrowUpRight size={14} /></a><small>{text.independent}</small></footer>;
 }

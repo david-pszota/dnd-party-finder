@@ -14,7 +14,7 @@ export function Admin() {
   const { locale, chooseLanguage } = useLanguage();
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = locale === 'hu' ? 'Golya Tavern · Szervezők' : 'Golya Tavern · Staff';
+    document.title = locale === 'hu' ? 'Gólya Fogadó · Szervezők' : 'Gólya Tavern · Staff';
   }, [locale]);
   return <AdminLocale.Provider value={locale}><AdminContent locale={locale} chooseLanguage={chooseLanguage} /></AdminLocale.Provider>;
 }
@@ -81,7 +81,7 @@ function AdminContent({ locale, chooseLanguage }: { locale: Locale; chooseLangua
   }} onInputCapture={(e) => {
     const input = e.target;
     if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement) input.setCustomValidity('');
-  }}><header className="site-header"><div className="container header-inner"><a className="header-home" href="/">{t("Public board")}</a><nav aria-label={copy[locale].nav}>{token && <button className="text-button" onClick={logout}><LogOut size={15} /> {t("Sign out")}</button>}<LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
+  }}><header className="site-header"><div className="container header-inner"><a className="header-home" href="/">{copy[locale].brand}</a><nav aria-label={copy[locale].nav}>{token && <button className="text-button" onClick={logout}><LogOut size={15} /> {t("Sign out")}</button>}<LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
     {!token ? <main className="login-wrap"><div className="login-art"><img src="/art/tavern.svg" alt="" /><span>{t("The stories start here.")}</span></div><section className="login-card"><span className="eyebrow"><LockKeyhole size={15} /> {t("STAFF ENTRANCE")}</span><h1>{t("Behind the bar.")}</h1><p>{t("A little preparation. A lot of adventure.")}<br />{t("Sign in to get the next gathering ready.")}</p><form onSubmit={login}><Field label={t("Username")}><input name="username" required autoComplete="username" maxLength={60} /></Field><Field label={t("Password")}><input name="password" type="password" required autoComplete="current-password" /></Field>{error && <Notice error>{adminError(locale, error.cause, error.login)}</Notice>}<button className="button primary full-width" disabled={busy}>{busy ? t("Opening the door…") : t("Enter the staff room")}<ChevronRight size={17} /></button></form><small>{t("For invited admins and GMs only. Need access? Ask your event host. There is no public registration.")}</small><a className="back-link" href="/"><ArrowLeft size={14} /> {t("Back to the quest board")}</a></section></main>
       : <main className="container admin-main"><div className="section-top"><div><span className="eyebrow">{t("THE INNKEEPER'S DESK")}</span><h1>{t("Make room for adventure.")}</h1></div><span className="staff-badge"><LockKeyhole size={14} /> {t("Trusted staff")}</span></div>
         {state?.demo && <Notice>{t("Synthetic demo · All hosts, attendees, and events are fictional. Demo login: innkeeper / DemoOnly!Tavern2027.")}</Notice>}
@@ -98,7 +98,7 @@ function AdminContent({ locale, chooseLanguage }: { locale: Locale; chooseLangua
             </section></div>}
         </>}
       </main>}
-    <div className="admin-footer">GOLYA TAVERN <span>·</span> {t("A good story takes a good host.")}</div>
+    <div className="admin-footer">{copy[locale].brand} <span>·</span> {t("A good story takes a good host.")}</div>
   </div>;
 }
 

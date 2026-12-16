@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Dices, HeartHandshake, MapPin, Sparkles, Users, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Dices, MapPin, Sparkles, X } from 'lucide-react';
 import { Field, Footer, LanguageSwitch, Notice, RichText } from './components';
 import { api, dateLabel } from './types';
 import type { PublicAdventure, PublicState } from './types';
@@ -46,28 +46,22 @@ function PublicBoard() {
   return <>
     <a className="skip-link" href="#adventures">{t.skip}</a>
     {state?.demo && <div className="demo-strip">{t.demo} <a href="/admin">{t.staffDemo} <ArrowUpRight size={12} /></a></div>}
-    <header className="site-header"><div className="container header-inner"><a className="header-home" href="/">{t.headerHome}</a><nav aria-label={t.nav}><a href="#how-it-works">{t.how}</a><a href="#adventures" className="nav-cta">{t.findSeat} <ArrowUpRight size={16} /></a><LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
+    <header className="site-header"><div className="container header-inner"><a className="header-home" href="/">{t.brand}</a><nav aria-label={t.nav}><LanguageSwitch locale={locale} chooseLanguage={chooseLanguage} /></nav></div></header>
     <main>
       <section className="hero container" aria-labelledby="hero-title">
-        <div className="hero-copy"><div className="eyebrow"><span className="little-star">✦</span> {t.guild}</div>
-          <h1 id="hero-title">Golya Tavern</h1>
+        <div className="hero-copy">
+          <h1 id="hero-title">{t.brand}</h1>
           <p>{t.heroCopy}<br className="desktop-break" /> {t.heroCopyEnd}</p>
-          <a className="button primary" href="#adventures">{t.findAdventure} <ArrowDown size={17} /></a>
-          <div className="hero-footnote"><span className="avatar-stack" aria-hidden="true"><span>M</span><span>R</span><span>J</span></span><span>{t.heroNote}</span></div>
+          <a className="button primary" href="#adventures">{t.findAdventure}</a>
         </div>
         <div className="hero-art"><img src="/art/golya-tavern.webp" alt={t.artAlt} /></div>
       </section>
-      <section id="how-it-works" className="how-strip" aria-label={t.how}><div className="container how-inner">
-        <div><span className="step-no">01</span><Dices size={22} /><span>{t.step1}<span>{t.step1Note}</span></span></div>
-        <div><span className="step-no">02</span><Users size={22} /><span>{t.step2}<span>{t.step2Note}</span></span></div>
-        <div><span className="step-no">03</span><HeartHandshake size={22} /><span>{t.step3}<span>{t.step3Note}</span></span></div>
-      </div></section>
       <section className="container gathering" id="adventures" aria-labelledby="gathering-title">
-        <div className="section-top"><div><div className="eyebrow"><span className="little-star">✦</span> {t.board}</div><h2 id="gathering-title">{authored(locale, state?.event?.title, state?.event?.titleHu) || t.next}</h2></div><span className="handwritten">{t.together} <span>↙</span></span></div>
+        <div className="section-top event-heading"><div><div className="eyebrow"><span className="little-star">✦</span> {t.board}</div><h2 id="gathering-title">{authored(locale, state?.event?.title, state?.event?.titleHu) || t.next}</h2></div>{state?.facebook ? <a className="rsvp-reminder" target="_blank" rel="noopener noreferrer" href={state.facebook}>{t.rsvp}</a> : <span className="rsvp-reminder">{t.rsvp}</span>}</div>
         {error && <Notice error>{!error.initial && `${t.refreshError} `}{publicError(error.cause, locale)} <button className="text-button" onClick={() => void load(!state)}>{state ? t.refresh : t.retry}</button></Notice>}
         {!state && !error && <div className="loading" role="status"><Dices size={25} /> {t.loading}</div>}
         {state && <>
-          <div className="welcome"><RichText>{authored(locale, state.welcome, state.welcomeHu)}</RichText>{state.facebook && <a className="external-link" target="_blank" rel="noopener noreferrer" href={state.facebook}>{t.facebook} <ArrowUpRight size={16} /></a>}</div>
+          <div className="welcome"><RichText>{authored(locale, state.welcome, state.welcomeHu)}</RichText></div>
           {state.event ? <>
             <div className="event-ticket"><div><CalendarDays size={20} /><span>{dateLabel(state.event.date, false, locale)}</span></div><div><Clock3 size={20} /><span>{authored(locale, state.event.time, state.event.timeHu)}</span></div><div><MapPin size={20} /><span>{authored(locale, state.event.venue, state.event.venueHu)}</span></div><span className="ticket-seats"><span className="live-dot" />{t.total(totalSeats)}</span></div>
             <div className="board-heading"><h3>{t.choose}</h3><span>{t.adventures(state.tables.length)}</span></div>

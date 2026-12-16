@@ -169,6 +169,7 @@ h3 {
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .header-home:hover {
@@ -433,6 +434,18 @@ h3 {
 
 .section-top h2 {
   margin: 13px 0 20px;
+}
+
+.rsvp-reminder {
+  max-width: 290px;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.4;
+  color: #64705e;
+}
+
+.event-heading .rsvp-reminder {
+  margin-bottom: 12px;
 }
 
 .handwritten {
@@ -1695,6 +1708,11 @@ footer small {
   }
   .gathering h2 {
     font-size: 31px;
+  }
+  .event-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
   }
   .handwritten {
     display: none;

@@ -15,12 +15,16 @@ try {
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto(f.base);
   await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
-  await expect(page.getByRole('heading', { name: 'Golya Tavern', exact: true })).toBeVisible();
-  await expect(page).toHaveTitle('Golya Tavern · Találd meg a következő kalandod');
+  await expect(page.getByRole('heading', { name: 'Gólya Fogadó', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Gólya Fogadó · Találd meg a következő kalandod');
   await expect(page.locator('.hero-copy')).toContainText('Gólya Szövetkezet Gólya Presszója');
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /szárnyas gólya/);
   await expect(page.locator('.site-header .brand')).toHaveCount(0);
-  await expect(page.locator('.site-header').getByRole('link', { name: 'Kezdőlap' })).toBeVisible();
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Gólya Fogadó' })).toBeVisible();
+  await expect(page.locator('footer').getByRole('link', { name: 'Gólya Fogadó' })).toBeVisible();
+  await expect(page.locator('.event-heading')).toContainText('Következő eseményünk');
+  await expect(page.locator('.hero-copy .eyebrow, .hero-footnote, #how-it-works, a[href="#how-it-works"]')).toHaveCount(0);
+  await expect(page.locator('.hero-copy a[href="#adventures"] svg')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Télközepi találkozó' })).toBeVisible();
   await expect(page.locator('.event-ticket')).toContainText('2027. január 23., szombat');
   await expect(page.getByRole('heading', { name: 'Az erdő emlékezik' })).toBeVisible();
@@ -28,8 +32,10 @@ try {
   await expect(page.getByRole('heading', { name: 'Mire számíthatsz az asztalnál?' })).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.getByRole('heading', { name: 'Golya Tavern', exact: true })).toBeVisible();
-  await expect(page).toHaveTitle('Golya Tavern · Find your next adventure');
+  await expect(page.getByRole('heading', { name: 'Gólya Tavern', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Gólya Tavern · Find your next adventure');
+  await expect(page.locator('.event-heading')).toContainText('Our next upcoming event');
+  await expect(page.locator('.site-header').getByRole('link')).toHaveCount(1);
   await expect(page.locator('.hero-copy')).toContainText('Gólya Presszó of Gólya Szövetkezet');
   await expect(page.locator('.hero-art img')).toHaveAttribute('alt', /winged stork/);
   await expect(page.getByRole('heading', { name: 'Your evening at the table' })).toBeVisible();
@@ -60,6 +66,10 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     for (const language of ['Magyar', 'English']) {
       await page.getByRole('button', { name: language }).click();
+      const brand = language === 'Magyar' ? 'Gólya Fogadó' : 'Gólya Tavern';
+      await expect(page.locator('#hero-title')).toHaveText(brand);
+      await expect(page.locator('.site-header .header-home')).toHaveText(brand);
+      await expect(page.locator('footer .header-home')).toHaveText(brand);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overflow at ${width}px in ${language}`);
       const heading = await page.locator('#hero-title').evaluate((el) => {
         const range = document.createRange();
@@ -71,6 +81,7 @@ try {
       assert.equal(heading.lines, 1, `Title wraps at ${width}px in ${language}`);
       assert.ok(heading.left >= heading.parentLeft - 1 && heading.right <= heading.parentRight + 1, `Title overflows at ${width}px in ${language}`);
       await expect(page.locator('.site-header .header-home')).toBeVisible();
+      await expect(page.locator('.rsvp-reminder')).toBeVisible();
     }
     const art = await page.locator('.hero-art img').evaluate((img) => ({ width: img.clientWidth, height: img.clientHeight, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, fit: getComputedStyle(img).objectFit }));
     assert.equal(art.naturalWidth, art.naturalHeight);
@@ -83,15 +94,32 @@ try {
       await page.screenshot({ path: `${shots}/tavern-mobile-board.png` });
     }
   }
+  const linkCheck = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let facebook = '';
+  await linkCheck.route('**/api/tavern/public', async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, facebook } });
+  });
+  await linkCheck.goto(f.base);
+  await expect(linkCheck.locator('.rsvp-reminder')).toHaveText('Ne felejts el visszajelezni a Facebook-eseményünknél sem!');
+  await expect(linkCheck.locator('a.rsvp-reminder')).toHaveCount(0);
+  facebook = 'https://www.facebook.com/events/123';
+  await linkCheck.reload();
+  await expect(linkCheck.locator('a.rsvp-reminder')).toHaveAttribute('href', facebook);
+  await linkCheck.getByRole('button', { name: 'English' }).click();
+  await expect(linkCheck.locator('a.rsvp-reminder')).toHaveText('Don’t forget to RSVP on our Facebook event as well');
+  await expect(linkCheck.locator('a.rsvp-reminder')).toHaveAttribute('href', facebook);
+  await linkCheck.close();
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto(`${f.base}/admin`);
-  await expect(page).toHaveTitle('Golya Tavern · Staff');
-  await expect(page.locator('.admin-footer')).toContainText('GOLYA TAVERN');
+  await expect(page).toHaveTitle('Gólya Tavern · Staff');
+  await expect(page.locator('.admin-footer')).toContainText('Gólya Tavern');
   await expect(page.locator('.site-header .brand')).toHaveCount(0);
-  await expect(page.locator('.site-header').getByRole('link', { name: 'Public board' })).toBeVisible();
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Gólya Tavern' })).toBeVisible();
   await page.getByRole('button', { name: 'Magyar' }).click();
-  await expect(page).toHaveTitle('Golya Tavern · Szervezők');
-  await expect(page.locator('.site-header').getByRole('link', { name: 'Nyilvános oldal' })).toBeVisible();
+  await expect(page).toHaveTitle('Gólya Fogadó · Szervezők');
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Gólya Fogadó' })).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
   await page.getByLabel('Username', { exact: true }).fill('testkeeper');
   await page.getByLabel('Password', { exact: true }).fill('SyntheticTest!2027');
