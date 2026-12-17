@@ -1324,6 +1324,26 @@ footer small {
   margin-top: 22px;
 }
 
+.gathering-details {
+  margin: 0;
+  row-gap: 14px;
+  overflow-wrap: anywhere;
+}
+
+.gathering-details > :first-child {
+  grid-column: 1 / -1;
+}
+
+.gathering-details dt {
+  color: #52644f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gathering-details dd {
+  margin: 4px 0 0;
+}
+
 .markdown-editor {
   padding: 0;
   border: 0;

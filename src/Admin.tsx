@@ -118,7 +118,7 @@ function WelcomeForm({ state, mutate, busy }: { state: StaffState; mutate: Mutat
 }
 
 function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; mutate: Mutate; busy: boolean; onCreated: (id: string) => void }) {
-  const { t } = useAdminText();
+  const { locale, t } = useAdminText();
   const [editing, setEditing] = useState(!event);
   const [publishConfirm, setPublishConfirm] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -134,6 +134,17 @@ function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; muta
     try { await mutate(`/api/tavern/events/${event!.id}/publish`, { method: 'POST', body: JSON.stringify({ published: !event!.published }) }); setPublishConfirm(false); } catch { /* Shared error banner reports the failure. */ }
   }
   return <div className="staff-panel"><div className="panel-title"><h2>{event ? t("Gathering details") : t("A new chapter")}</h2><span className={`status-tag ${event?.published ? 'published' : ''}`}>{event?.published ? t("Public now") : t("Staff only")}</span></div>
+    {event && !editing && <dl className="form-columns gathering-details">
+      {[
+        ["Date", dateLabel(event.date, true, locale)],
+        ["Gathering name (Hungarian)", event.titleHu],
+        ["Gathering name (English, optional)", event.title],
+        ["Time (Hungarian)", event.timeHu],
+        ["Time (English, optional)", event.time],
+        ["Venue (Hungarian)", event.venueHu],
+        ["Venue (English, optional)", event.venue],
+      ].map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value || '—'}</dd></div>)}
+    </dl>}
     <form onSubmit={submit}>
       <div id="gathering-details-fields" hidden={!editing}>{editing && <>
       <p className="form-help">{t("English is optional. Guests see Hungarian when an English field is blank. Existing English-only copy is still used when Hungarian is missing.")}</p>
