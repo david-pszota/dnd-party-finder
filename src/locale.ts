@@ -53,7 +53,10 @@ export const copy = {
     nickname: 'Becenév', nicknamePlaceholder: 'Hogyan szólítsanak a többiek?',
     nicknameHelp: 'A beceneved nyilvánosan megjelenik az asztal játékosainál. Olyan nevet válassz, amit szívesen megosztasz.',
     realName: 'Valódi név (nem kötelező)', email: 'E-mail-cím', emailPlaceholder: 'te@pelda.hu',
-    formHelp: 'Találkozónként egy asztalhoz foglalhatsz. Nem küldünk e-mailt. Ha változnak a terveid, a lemondáshoz keresd a szervezőket.',
+    formHelp: 'Találkozónként egy asztalhoz foglalhatsz. Nem küldünk e-mailt.',
+    cancelReservation: 'Foglalás lemondása', cancellationEmail: 'A foglaláskor megadott e-mail-cím',
+    confirmCancellation: 'Lemondás megerősítése', cancelling: 'Lemondás folyamatban…',
+    cancelled: 'A foglalást lemondtad. A hely ismét szabad.', bookingNotFound: 'Ehhez az e-mail-címhez nincs aktív foglalás ennél az asztalnál.',
     saving: 'Foglalás folyamatban…', submit: 'Ott leszek!', confirmed: (name: string) => `Várunk, ${name}!`,
     confirmation: (name: string) => `Sikeresen foglaltál helyet ehhez a kalandhoz: ${name}. Jegyezd fel a fenti időpontot és helyszínt – nem küldünk visszaigazoló e-mailt. Találkozunk az asztalnál!`,
     tagline: 'Jó társaság. Remek történetek. Egy hely az asztalnál.', staff: 'Szervezői felület',
@@ -63,7 +66,7 @@ export const copy = {
     unavailable: 'Erre a kalandra már nem lehet helyet foglalni.', limited: 'Túl sok próbálkozás. Várj egy kicsit, majd próbáld újra.',
     invalid_fields: 'Ellenőrizd a kötelező mezőket és a megadott adatok hosszát.',
     invalid_email: 'Adj meg egy érvényes e-mail-címet.', public_nickname: 'Válassz olyan becenevet, amely nem tartalmaz e-mail-címet.',
-    duplicate: 'Ezzel az e-mail-címmel már foglaltak helyet erre a találkozóra. Ha asztalt váltanál, keresd a szervezőket.',
+    duplicate: 'Ezzel az e-mail-címmel már foglaltak helyet erre a találkozóra. Asztalváltáshoz először mondd le a meglévő foglalást.',
     fullError: 'Ez az asztal épp betelt. Válassz egy másik kalandot!',
   },
   en: {
@@ -99,7 +102,10 @@ export const copy = {
     nickname: 'Nickname', nicknamePlaceholder: 'What should your party call you?',
     nicknameHelp: 'Your nickname will be visible in the public player list. Choose a name you’re comfortable sharing.',
     realName: 'Real name (optional)', email: 'Email', emailPlaceholder: 'you@example.com',
-    formHelp: 'One table per person per gathering. No emails are sent. If plans change, contact the event hosts to cancel.',
+    formHelp: 'One table per person per gathering. No emails are sent.',
+    cancelReservation: 'Cancel a reservation', cancellationEmail: 'Email used to book',
+    confirmCancellation: 'Confirm cancellation', cancelling: 'Cancelling…',
+    cancelled: 'Reservation cancelled. The seat is available again.', bookingNotFound: 'No active reservation at this table matches that email.',
     saving: 'Saving your seat…', submit: 'Count me in', confirmed: (name: string) => `You're in, ${name}!`,
     confirmation: (name: string) => `Your seat at ${name} is saved. Note the date and venue above — no confirmation email will follow. See you at the table!`,
     tagline: 'Good company. Great stories. A place at the table.', staff: 'Behind the bar',
@@ -109,7 +115,7 @@ export const copy = {
     unavailable: 'This adventure is not open for reservations.', limited: 'Too many attempts. Wait a little and try again.',
     invalid_fields: 'Please check the required fields and their lengths.',
     invalid_email: 'Please enter a valid email address.', public_nickname: 'Choose a public nickname without an email address.',
-    duplicate: 'That email already has a seat at this gathering. Contact the hosts if you need to change tables.',
+    duplicate: 'That email already has a seat at this gathering. Cancel the existing reservation before switching tables.',
     fullError: 'This table just filled up. Please choose another adventure.',
   },
 };
@@ -118,6 +124,7 @@ export function publicError(error: unknown, locale: Locale) {
   const t = copy[locale];
   if (!(error instanceof RequestError)) return t.unexpected;
   switch (error.code) {
+    case 'booking_not_found': return t.bookingNotFound;
     case 'duplicate': return t.duplicate;
     case 'full': return t.fullError;
     case 'invalid_email': return t.invalid_email;
