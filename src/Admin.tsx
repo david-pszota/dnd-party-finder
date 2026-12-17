@@ -119,12 +119,14 @@ function WelcomeForm({ state, mutate, busy }: { state: StaffState; mutate: Mutat
 
 function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; mutate: Mutate; busy: boolean; onCreated: (id: string) => void }) {
   const { t } = useAdminText();
+  const [editing, setEditing] = useState(!event);
   const [publishConfirm, setPublishConfirm] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
       const result = await mutate<Gathering>(`/api/tavern/events${event ? `/${event.id}` : ''}`, { method: event ? 'PUT' : 'POST', body: JSON.stringify(data) });
+      setEditing(false);
       onCreated(result.id);
     } catch { /* Shared error banner reports the failure. */ }
   }
@@ -133,6 +135,7 @@ function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; muta
   }
   return <div className="staff-panel"><div className="panel-title"><h2>{event ? t("Gathering details") : t("A new chapter")}</h2><span className={`status-tag ${event?.published ? 'published' : ''}`}>{event?.published ? t("Public now") : t("Staff only")}</span></div>
     <form onSubmit={submit}>
+      <div id="gathering-details-fields" hidden={!editing}>{editing && <>
       <p className="form-help">{t("English is optional. Guests see Hungarian when an English field is blank. Existing English-only copy is still used when Hungarian is missing.")}</p>
       <Field label={t("Date")}><input name="date" type="date" defaultValue={event?.date} required /></Field>
       <div className="form-columns">
@@ -143,7 +146,10 @@ function EventForm({ event, mutate, busy, onCreated }: { event?: Gathering; muta
         <Field label={t("Venue (Hungarian)")}><input name="venueHu" defaultValue={event?.venueHu} maxLength={160} /></Field>
         <Field label={t("Venue (English, optional)")}><input name="venue" defaultValue={event?.venue} maxLength={160} /></Field>
       </div>
-      <div className="form-buttons"><button className="button primary" disabled={busy}><Save size={16} />{event ? t("Save details") : t("Create draft")}</button>{event && <button type="button" className="button outline" disabled={busy} onClick={() => setPublishConfirm(!publishConfirm)}><Eye size={16} />{event.published ? t("Unpublish") : t("Publish gathering")}</button>}</div>
+      </>}</div>
+      <div className="form-buttons"><button className="button primary" type={editing ? 'submit' : 'button'} disabled={busy} aria-expanded={editing} aria-controls="gathering-details-fields" onClick={(e) => {
+        if (!editing) { e.preventDefault(); setEditing(true); }
+      }}><Save size={16} />{event ? t(editing ? "Save details" : "Edit details") : t("Create draft")}</button>{event && <button type="button" className="button outline" disabled={busy} onClick={() => setPublishConfirm(!publishConfirm)}><Eye size={16} />{event.published ? t("Unpublish") : t("Publish gathering")}</button>}</div>
     </form>
     {publishConfirm && <div className="inline-confirm"><p>{event?.published ? t("Hide this gathering from guests? Existing reservations are kept.") : t("Publish the saved gathering and its tables? Any current public gathering becomes staff-only. Save any edited details first.")}</p><button className="button primary small" disabled={busy} onClick={() => void publish()}>{t(event?.published ? 'Confirm unpublish' : 'Confirm publish')}</button><button className="text-button" onClick={() => setPublishConfirm(false)}>{t("Never mind")}</button></div>}
   </div>;
