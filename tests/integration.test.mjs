@@ -2,6 +2,30 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, eventInput, tableInput } from './helpers.mjs';
 
+test('organizer CLI creates ordinary staff and resets case-insensitive usernames', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const password = f.organizer('NewKeeper');
+  assert.match(password, /^[a-zA-Z0-9]{24}$/);
+  const login = (identity, password) => f.request('/api/collections/staff/auth-with-password', { method: 'POST', body: { identity, password } });
+  const first = await login('NewKeeper', password);
+  assert.equal(first.status, 200);
+  assert.equal(first.data.record.collectionName, 'staff');
+  assert.equal((await f.request('/api/tavern/staff', { token: first.data.token })).status, 200);
+  assert.equal((await f.request('/api/settings', { token: first.data.token })).status, 403);
+  const updated = f.organizer('newkeeper');
+  assert.match(updated, /^[a-zA-Z0-9]{24}$/);
+  assert.notEqual(updated, password);
+  assert.equal((await login('NewKeeper', password)).status, 400);
+  assert.equal((await f.request('/api/tavern/staff', { token: first.data.token })).status, 401);
+  const second = await login('NewKeeper', updated);
+  assert.equal(second.status, 200);
+  assert.equal(second.data.record.id, first.data.record.id);
+  assert.throws(() => f.organizer('bad username'));
+  await f.restart();
+  assert.equal((await login('NewKeeper', updated)).status, 200);
+});
+
 test('upgrading prior English-only content preserves its copy, settings and active booking', async (t) => {
   const f = await fixture({ legacy: true });
   t.after(() => f.close());

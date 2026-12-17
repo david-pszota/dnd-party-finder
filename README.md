@@ -67,6 +67,8 @@ The runtime runs as UID/GID `10001` and stores databases, uploads and PocketBase
 
 ### Additional staff, password recovery, superuser maintenance
 
+Run `./create-organizer.sh username` from the Docker checkout to create an organizer or reset an existing organizer's password. With no argument it prompts for the username. It prints a cryptographically generated 24-character alphanumeric password only after saving the account; store and share it securely. Username matching is case-insensitive. The command runs locally inside the running `tavern` container, needs Docker access, and creates ordinary staff accounts, not superusers. Rebuild the image before using the script for the first time so the organizer CLI is included. Resetting a password invalidates existing staff sessions.
+
 No superuser is needed for routine work or the first staff bootstrap. For later account administration:
 
 1. Create a separate maintenance superuser with `docker compose exec tavern pocketbase superuser upsert maintainer@example.com 'a-separate-strong-password' --dir=/app/pb_data`.
