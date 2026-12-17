@@ -87,25 +87,37 @@ function staffState(app) {
   };
 }
 
+function reservationError(status, code, message) {
+  return new ApiError(status, message, { reservation: new ValidationError(code, message) });
+}
+
+function invalidReservationFields() {
+  return reservationError(400, "invalid_fields", "Please check the required fields and their lengths.");
+}
+
+function reservationEmail(value) {
+  const email = text(value, 254, true, invalidReservationFields).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw reservationError(400, "invalid_email", "Please enter a valid email address.");
+  return email;
+}
+
 function reserve(e) {
   const body = e.requestInfo().body;
-  const error = (status, code, message) => new ApiError(status, message, { reservation: new ValidationError(code, message) });
-  const invalid = () => error(400, "invalid_fields", "Please check the required fields and their lengths.");
+  const invalid = invalidReservationFields;
   const nickname = text(body.nickname, 60, true, invalid);
   const realName = text(body.realName === undefined ? "" : body.realName, 100, false, invalid);
-  const email = text(body.email, 254, true, invalid).toLowerCase();
+  const email = reservationEmail(body.email);
   const tableId = text(body.table, 15, true, invalid);
-  if (containsEmail(nickname)) throw error(400, "public_nickname", "Choose a public nickname without an email address.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw error(400, "invalid_email", "Please enter a valid email address.");
+  if (containsEmail(nickname)) throw reservationError(400, "public_nickname", "Choose a public nickname without an email address.");
   let availability;
   e.app.runInTransaction((tx) => {
     const table = find(tx, "tables", tableId);
     const event = find(tx, "events", table.getString("event"));
     if (!event.getBool("published")) throw new NotFoundError("This adventure is not open for reservations.");
     if (tx.countRecords("bookings", $dbx.hashExp({ event: event.id, email })) > 0) {
-      throw error(409, "duplicate", "That email already has a seat at this gathering. Contact the hosts if you need to change tables.");
+      throw reservationError(409, "duplicate", "That email already has a seat at this gathering.");
     }
-    if (count(tx, table.id) >= table.getInt("capacity")) throw error(409, "full", "This table just filled up. Please choose another adventure.");
+    if (count(tx, table.id) >= table.getInt("capacity")) throw reservationError(409, "full", "This table just filled up. Please choose another adventure.");
     const booking = new Record(tx.findCollectionByNameOrId("bookings"));
     booking.load({ event: event.id, table: table.id, nickname, realName, email });
     tx.save(booking);
@@ -188,6 +200,24 @@ function saveTable(e, id) {
   return e.json(id ? 200 : 201, result);
 }
 
+function cancelGuest(e) {
+  const body = e.requestInfo().body;
+  const tableId = text(body.table, 15, true, invalidReservationFields);
+  const email = reservationEmail(body.email);
+  const missing = () => reservationError(404, "booking_not_found", "No active reservation at this table matches that email.");
+  let availability;
+  e.app.runInTransaction((tx) => {
+    const tables = tx.findRecordsByFilter("tables", "id = {:id} && event.published = true", "", 1, 0, { id: tableId });
+    if (!tables.length) throw missing();
+    const table = tables[0];
+    const bookings = tx.findRecordsByFilter("bookings", "event = {:event} && table = {:table} && email = {:email}", "", 1, 0, { event: table.getString("event"), table: table.id, email });
+    if (!bookings.length) throw missing();
+    tx.delete(bookings[0]);
+    availability = publicTableView(tx, table);
+  });
+  return e.json(200, { table: availability });
+}
+
 function cancel(e) {
   e.app.runInTransaction((tx) => {
     tx.delete(find(tx, "bookings", e.request.pathValue("id")));
@@ -250,4 +280,4 @@ function bootstrap(app) {
   console.log("Synthetic demo seeded. Do not use this dataset for a real gathering.");
 }
 
-module.exports = { bootstrap, publicState, staffState, reserve, settings, saveEvent, publish, saveTable, cancel, image };
+module.exports = { bootstrap, publicState, staffState, reserve, settings, saveEvent, publish, saveTable, cancel, cancelGuest, image };
