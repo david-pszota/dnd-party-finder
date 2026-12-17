@@ -45,6 +45,17 @@ try {
   assert.match(await html.text(), /<div id="root">/);
   assert.equal((await request('/api/tavern/public')).demo, false);
   const { token } = await request('/api/collections/staff/auth-with-password', { method: 'POST', body: { identity: 'containerkeeper', password } });
+  const organizer = () => docker('exec', name, 'pocketbase', 'organizer', 'DockerKeeper', '--dir=/app/pb_data', '--hooksDir=/app/pb_hooks', '--migrationsDir=/app/pb_migrations');
+  const firstPassword = organizer();
+  assert.match(firstPassword, /^[a-zA-Z0-9]{24}$/);
+  const firstLogin = await request('/api/collections/staff/auth-with-password', { method: 'POST', body: { identity: 'DockerKeeper', password: firstPassword } });
+  assert.equal(firstLogin.record.collectionName, 'staff');
+  const resetPassword = organizer();
+  assert.match(resetPassword, /^[a-zA-Z0-9]{24}$/);
+  assert.notEqual(resetPassword, firstPassword);
+  assert.equal((await request('/api/collections/staff/auth-with-password', { method: 'POST', body: { identity: 'DockerKeeper', password: firstPassword }, raw: true })).status, 400);
+  assert.equal((await request('/api/tavern/staff', { token: firstLogin.token, raw: true })).status, 401);
+  assert.ok((await request('/api/collections/staff/auth-with-password', { method: 'POST', body: { identity: 'DockerKeeper', password: resetPassword } })).token);
   const event = await request('/api/tavern/events', { method: 'POST', token, body: { title: 'Synthetic Docker event', date: '2027-05-22', time: '16:00 CET', venue: 'Imaginary Container Hall' } });
   const form = new FormData();
   for (const [key, value] of Object.entries({ event: event.id, title: 'Container one-shot', system: 'D&D 5e', intro: 'Synthetic only', details: '**A complete story.**', gm: 'Docker GM', capacity: 5, position: 0, art: 'tower' })) form.set(key, String(value));
