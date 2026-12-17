@@ -139,6 +139,8 @@ npm run test:docker
 
 `npm test` launches real PocketBase with unique disposable data directories and ports. It checks last-seat concurrency (six contenders, one winner), simultaneous normalized duplicates across tables, capacity edits, cancellation/rebooking, draft/roster/file privacy, collection access, safe links, publication switching and persistence through process restart.
 
+Automatic PocketBase setup-browser launches are enabled only in development mode (`--dev`, used by `npm run backend` and `npm run demo`). Test fixtures and Docker runs do not launch the setup browser.
+
 Browser verification uses Playwright with installed Google Chrome (`channel: chrome`); install Chrome or adapt the launch channel for another supported local browser. It exercises desktop/phone/narrow-panel layouts, assets, inline details, full state, login, draft/table authoring, rich-text safety, publication, booking confirmation/duplicates, cancellation, logout and failed-network messaging against a separate synthetic test instance. Screenshots go to `test-results/screenshots`, or `TAVERN_SCREENSHOT_DIR` if set.
 
 Docker verification builds the image, exercises a non-root real container, recreates it with the same test volume to verify roster/image persistence, validates and runs Caddy against the app, and checks its API/dashboard allowlist. It removes only its own uniquely named containers/network/volume. No real deployment or certificate issuance is performed.
