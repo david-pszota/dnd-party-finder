@@ -1,5 +1,11 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+$app.onServe().bindFunc((e) => {
+  // Staff bootstrap does not require PocketBase's first-superuser setup browser.
+  if (!e.app.isDev()) e.installerFunc = undefined;
+  e.next();
+});
+
 onBootstrap((e) => {
   e.next();
   // The CLI normally applies app migrations after bootstrap; seed only once the schema exists.

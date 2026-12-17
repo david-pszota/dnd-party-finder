@@ -14,6 +14,7 @@ if (demo) {
 }
 const child = spawn(pocketbase(), [
   'serve', '--http=127.0.0.1:8090', '--automigrate=false',
+  '--dev',
   `--dir=${resolve('.local', demo ? 'demo_data' : 'dev_data')}`,
   `--hooksDir=${resolve('pb_hooks')}`, `--migrationsDir=${resolve('pb_migrations')}`, `--publicDir=${resolve('dist')}`,
 ], { env, stdio: 'inherit' });
