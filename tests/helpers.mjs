@@ -70,6 +70,9 @@ export async function fixture({ demo = false, legacy = false } = {}) {
   }
   return {
     base, request, token: auth.data.token,
+    organizer: (username) => execFileSync(pocketbase(), [
+      'organizer', username, `--dir=${dir}`, `--hooksDir=${resolve('pb_hooks')}`, `--migrationsDir=${resolve('pb_migrations')}`, '--automigrate=false',
+    ], { encoding: 'utf8', env: { ...process.env, TAVERN_DEMO: '', TAVERN_STAFF_USER: '', TAVERN_STAFF_PASSWORD: '' }, stdio: ['ignore', 'pipe', 'pipe'] }).trim(),
     logs: () => logs,
     restart: async () => { await stop(); await start(); },
     close: async () => { await stop(); await rm(dir, { recursive: true, force: true }); },
