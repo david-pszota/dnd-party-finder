@@ -26,6 +26,12 @@ try {
   await expect(page.getByRole('heading', { name: 'Készíts helyet a kalandnak.' })).toBeVisible();
   await expect(page.locator('.event-list')).toContainText('Télközepi találkozó');
   await expect(page.locator('.event-list')).toContainText('2027. január 23.');
+  const details = page.locator('.event-workspace dl.gathering-details');
+  await expect(details.locator('dd')).toHaveText([
+    '2027. január 23.', 'Télközepi találkozó', 'The Midwinter Gathering',
+    '—', '16:00–21:00', 'Lámpás Terem · Meseváros', 'The Lantern Room · Exampletown',
+  ]);
+  await expect(details.locator('dt').first()).toHaveText('Dátum');
   await expect(page.getByLabel('Dátum', { exact: true })).toBeHidden();
   let eventUpdates = 0;
   page.on('request', (request) => {
@@ -36,6 +42,7 @@ try {
   await editDetails.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Dátum', { exact: true })).toBeVisible();
+  await expect(details).toBeHidden();
   assert.equal(eventUpdates, 0, 'Opening details must not submit an update');
   await page.getByLabel('Találkozó neve (magyar)').fill('Szerkesztett találkozó');
   await page.getByRole('button', { name: 'English' }).click();
@@ -49,6 +56,8 @@ try {
   await page.getByRole('button', { name: 'Save details', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit details', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByLabel('Date', { exact: true })).toBeHidden();
+  await expect(details.locator('dt').first()).toHaveText('Date');
+  await expect(details.getByText('Szerkesztett találkozó', { exact: true })).toBeVisible();
   assert.equal(eventUpdates, 2);
   await page.getByRole('button', { name: 'Edit details', exact: true }).click();
   await expect(page.getByLabel('Gathering name (Hungarian)')).toHaveValue('Szerkesztett találkozó');
