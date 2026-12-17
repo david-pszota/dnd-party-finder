@@ -28,6 +28,33 @@ try {
   await expect(page.getByRole('heading', { name: 'Készíts helyet a kalandnak.' })).toBeVisible();
   await expect(page.locator('.event-list')).toContainText('Télközepi találkozó');
   await expect(page.locator('.event-list')).toContainText('2027. január 23.');
+  await expect(page.getByLabel('Dátum', { exact: true })).toBeHidden();
+  let eventUpdates = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/api/tavern/events/')) eventUpdates++;
+  });
+  const editDetails = page.getByRole('button', { name: 'Adatok szerkesztése', exact: true });
+  await expect(editDetails).toHaveAttribute('aria-expanded', 'false');
+  await editDetails.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Dátum', { exact: true })).toBeVisible();
+  assert.equal(eventUpdates, 0, 'Opening details must not submit an update');
+  await page.getByLabel('Találkozó neve (magyar)').fill('Szerkesztett találkozó');
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByLabel('Gathering name (Hungarian)')).toHaveValue('Szerkesztett találkozó');
+  await expect(page.getByRole('button', { name: 'Save details', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await page.route('**/api/tavern/events/*', (route) => route.fulfill({ status: 400, json: { message: 'Choose a valid event date.' } }));
+  await page.getByRole('button', { name: 'Save details', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Choose a valid event date.');
+  await expect(page.getByLabel('Gathering name (Hungarian)')).toHaveValue('Szerkesztett találkozó');
+  await page.unroute('**/api/tavern/events/*');
+  await page.getByRole('button', { name: 'Save details', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit details', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByLabel('Date', { exact: true })).toBeHidden();
+  assert.equal(eventUpdates, 2);
+  await page.getByRole('button', { name: 'Edit details', exact: true }).click();
+  await expect(page.getByLabel('Gathering name (Hungarian)')).toHaveValue('Szerkesztett találkozó');
+  await page.getByRole('button', { name: 'Magyar' }).click();
   for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overflow at ${width}px`);
@@ -49,6 +76,8 @@ try {
   await page.getByLabel('Venue (Hungarian)').fill('Kitalált terem');
   await page.getByRole('button', { name: 'Create draft' }).click();
   await expect(page.getByRole('heading', { name: 'Tables & guest lists' })).toBeVisible();
+  await expect(page.getByLabel('Date', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Edit details', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Publish gathering' }).click();
   await page.getByRole('button', { name: 'Confirm publish' }).click();
   await expect(page.getByRole('alert')).toContainText('Add at least one table');

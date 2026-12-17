@@ -28,7 +28,7 @@ const hu: Record<string, string> = {
   'Date': 'Dátum', 'Gathering name (Hungarian)': 'Találkozó neve (magyar)', 'Gathering name (English, optional)': 'Találkozó neve (angol, nem kötelező)',
   'Time (Hungarian)': 'Időpont (magyar)', 'Time (English, optional)': 'Időpont (angol, nem kötelező)',
   'Venue (Hungarian)': 'Helyszín (magyar)', 'Venue (English, optional)': 'Helyszín (angol, nem kötelező)',
-  'Save details': 'Adatok mentése', 'Create draft': 'Piszkozat létrehozása', 'Unpublish': 'Elrejtés', 'Publish gathering': 'Találkozó közzététele',
+  'Edit details': 'Adatok szerkesztése', 'Save details': 'Adatok mentése', 'Create draft': 'Piszkozat létrehozása', 'Unpublish': 'Elrejtés', 'Publish gathering': 'Találkozó közzététele',
   'Hide this gathering from guests? Existing reservations are kept.': 'Elrejted ezt a találkozót a vendégek elől? A meglévő foglalások megmaradnak.',
   'Publish the saved gathering and its tables? Any current public gathering becomes staff-only. Save any edited details first.': 'Közzéteszed a mentett találkozót és asztalait? A jelenleg nyilvános találkozó csak a szervezők számára marad látható. Előbb mentsd a módosításokat.',
   'Confirm unpublish': 'Elrejtés megerősítése', 'Confirm publish': 'Közzététel megerősítése', 'Never mind': 'Mégsem',
