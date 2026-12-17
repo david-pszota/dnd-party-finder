@@ -10,7 +10,7 @@ services:
     networks:
       - caddy
     labels:
-      caddy: tavern.zerone.ijavid.eu
+      caddy: "golyafogado.hu, golya-fogado.hu"
       caddy_ingress_network: caddy
       caddy.encode: zstd gzip
       caddy.request_body.max_size: 6MB

@@ -77,7 +77,9 @@ Request limits: 5 MB per uploaded illustration, about 5.3 MB for the whole multi
 
 ### Demo server with caddy-docker-proxy
 
-`docker-compose.yaml` is an alternative for an existing caddy-docker-proxy on the external Docker network `caddy`. It builds the same unseeded app, persists `/app/pb_data`, publishes no host port, and routes `tavern.zerone.ijavid.eu` via Caddy labels with the same API/dashboard restrictions and request-size limit as `Caddyfile.example`. This deployment config is on `master` and `golya-tavern`; the file with the same name on `main` is local-only. Ensure DNS, HTTPS and the external network are already configured, and the proxy is attached to that network and allows label discovery.
+`docker-compose.yaml` is an alternative for an existing caddy-docker-proxy on the external Docker network `caddy`. It builds the same unseeded app, persists `/app/pb_data`, publishes no host port, and serves both `golyafogado.hu` and `golya-fogado.hu` via Caddy labels with the same API/dashboard restrictions and request-size limit as `Caddyfile.example`. The `tavern.zerone.ijavid.eu` hostname is configured on `master` only; the file with the same name on `main` is local-only. Point DNS for both Gólya domains at the proxy, ensure it can obtain HTTPS certificates, and attach it to the external network with label discovery enabled.
+
+If running both branches on the same host, use distinct Compose project names so each deployment retains its own container and data volume.
 
 ```sh
 docker compose -f docker-compose.yaml config
