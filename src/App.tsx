@@ -66,7 +66,7 @@ function PublicBoard() {
           {state.event ? <>
             <div className="event-ticket"><div><CalendarDays size={20} /><span>{dateLabel(state.event.date, false, locale)}</span></div><div><Clock3 size={20} /><span>{authored(locale, state.event.time, state.event.timeHu)}</span></div><div><MapPin size={20} /><span>{authored(locale, state.event.venue, state.event.venueHu)}</span></div><span className="ticket-seats"><span className="live-dot" />{t.total(totalSeats)}</span></div>
             <div className="board-heading"><h3>{t.choose}</h3><span>{t.adventures(state.tables.length)}</span></div>
-            <div className="adventure-grid">{state.tables.map((table, i) => <AdventureCard key={table.id} locale={locale} table={table} index={i} onBooked={updateTable} refresh={() => void load()} />)}</div>
+            <div className="adventure-grid">{state.tables.map((table, i) => <AdventureCard key={table.id} locale={locale} table={table} index={i} onTableChanged={updateTable} refresh={() => void load()} />)}</div>
             {!state.tables.length && <Notice>{t.noTables}</Notice>}
             <div className="newcomer-note"><span className="note-icon" aria-hidden="true"><Dices size={42} strokeWidth={1} /></span><div><h3>{t.firstTime}</h3><p>{t.newcomer}</p></div></div>
           </> : <div className="empty-board"><Dices size={40} strokeWidth={1} /><h3>{t.emptyTitle}</h3><p>{t.empty}</p></div>}
@@ -76,7 +76,7 @@ function PublicBoard() {
   </>;
 }
 
-function AdventureCard({ table, index, onBooked, refresh, locale }: { table: PublicAdventure; index: number; onBooked: (table: PublicAdventure) => void; refresh: () => void; locale: Locale }) {
+function AdventureCard({ table, index, onTableChanged, refresh, locale }: { table: PublicAdventure; index: number; onTableChanged: (table: PublicAdventure) => void; refresh: () => void; locale: Locale }) {
   const t = copy[locale];
   const title = authored(locale, table.title, table.titleHu);
   const keywords = authored(locale, table.keywords, table.keywordsHu).split(',').filter(Boolean);
@@ -84,7 +84,7 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ cause: unknown } | null>(null);
   const [invalid, setInvalid] = useState<'invalid_fields' | 'invalid_email' | null>(null);
-  const [confirmed, setConfirmed] = useState('');
+  const [confirmed, setConfirmed] = useState<{ nickname: string; email: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const confirmationRef = useRef<HTMLDivElement>(null);
   const full = table.free === 0;
@@ -104,9 +104,9 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
     setInvalid(null); setPending(true);
     try {
       const result = await api<{ table: PublicAdventure }>('/api/tavern/reserve', { method: 'POST', body: JSON.stringify({ table: table.id, nickname: data.get('nickname'), realName: data.get('realName'), email: data.get('email') }) });
-      setConfirmed(String(data.get('nickname')).trim());
+      setConfirmed({ nickname: String(data.get('nickname')).trim(), email: String(data.get('email')).trim().toLowerCase() });
       form.reset();
-      onBooked(result.table);
+      onTableChanged(result.table);
     } catch (err) { setError({ cause: err }); refresh(); }
     finally { setPending(false); }
   }
@@ -137,8 +137,49 @@ function AdventureCard({ table, index, onBooked, refresh, locale }: { table: Pub
         </form>
         </div>}
         {full && !confirmed && <p className="registration-full">{t.full}</p>}
-        {confirmed && <div className="confirmation" role="status" tabIndex={-1} ref={confirmationRef}><Check size={26} /><div><h4>{t.confirmed(confirmed)}</h4><p>{t.confirmation(title)}</p></div></div>}
+        {confirmed && <div className="confirmation" role="status" tabIndex={-1} ref={confirmationRef}><Check size={26} /><div><h4>{t.confirmed(confirmed.nickname)}</h4><p>{t.confirmation(title)}</p></div></div>}
+        <CancelReservation table={table} locale={locale} onCancelled={(next, email) => {
+          setConfirmed((previous) => previous?.email === email ? null : previous);
+          onTableChanged(next);
+        }} />
       </div>
     </div>
   </article>;
+}
+
+function CancelReservation({ table, locale, onCancelled }: { table: PublicAdventure; locale: Locale; onCancelled: (table: PublicAdventure, email: string) => void }) {
+  const t = copy[locale];
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<{ cause: unknown } | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!email.trim() || pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const { table: next } = await api<{ table: PublicAdventure }>('/api/tavern/cancel', {
+        method: 'POST', body: JSON.stringify({ table: table.id, email }),
+      });
+      setEmail('');
+      setOpen(false);
+      setCancelled(true);
+      onCancelled(next, email.trim().toLowerCase());
+    } catch (cause) {
+      setError({ cause });
+    } finally { setPending(false); }
+  }
+  if (!cancelled && table.free === table.capacity) return null;
+  return <div className="cancellation-panel">
+    {cancelled && <Notice>{t.cancelled}</Notice>}
+    {table.free < table.capacity && (open ? <form onSubmit={submit} noValidate>
+      <Field label={t.cancellationEmail}><input ref={inputRef} type="email" autoComplete="email" maxLength={254} required disabled={pending} value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} /></Field>
+      {error && <Notice error>{publicError(error.cause, locale)}</Notice>}
+      <button type="submit" className="button outline full-width" disabled={!email.trim() || pending}>{pending ? t.cancelling : t.confirmCancellation}</button>
+    </form> : <button type="button" className="button outline full-width" onClick={() => { setOpen(true); setCancelled(false); }}>{t.cancelReservation}</button>)}
+  </div>;
 }

@@ -825,6 +825,12 @@ h3 {
   padding-top: 23px;
 }
 
+.cancellation-panel {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 18px;
+}
+
 .reservation-panel>p {
   font-size: 12px;
 }

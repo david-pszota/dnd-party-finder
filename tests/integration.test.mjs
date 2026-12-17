@@ -51,6 +51,37 @@ test('optional table keywords are editable and only public for published tables'
   assert.equal(cleared.keywordsHu, '');
 });
 
+test('guests can cancel only a matching booking at the published table', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const post = (path, body, token) => f.request(`/api/tavern/${path}`, { method: 'POST', body, token });
+  const { data: event } = await post('events', eventInput, f.token);
+  const { data: table } = await post('tables', { ...tableInput, event: event.id }, f.token);
+  const { data: other } = await post('tables', { ...tableInput, event: event.id }, f.token);
+  const publish = (published) => post(`events/${event.id}/publish`, { published }, f.token);
+  const email = 'player@example.invalid';
+  const booking = { table: table.id, email, nickname: 'Guest', realName: 'Private Person' };
+  assert.equal((await publish(true)).status, 200);
+  assert.equal((await post('reserve', booking)).status, 201);
+  assert.equal((await post('cancel', { table: table.id, email: 'bad-email' })).data.data.reservation.code, 'invalid_email');
+  const wrong = await post('cancel', { table: other.id, email });
+  assert.equal(wrong.status, 404);
+  assert.equal(wrong.data.data.reservation.code, 'booking_not_found');
+  assert.equal((await publish(false)).status, 200);
+  assert.deepEqual(await post('cancel', { table: table.id, email }), wrong);
+  assert.equal((await publish(true)).status, 200);
+  assert.equal((await post('reserve', booking)).status, 409);
+  const results = await Promise.all(Array.from({ length: 2 }, () => post('cancel', { table: table.id, email: ` ${email.toUpperCase()} ` })));
+  assert.deepEqual(results.map(({ status }) => status).sort(), [200, 404]);
+  const { data } = results.find(({ status }) => status === 200);
+  assert.equal(data.table.free, 1);
+  assert.deepEqual(data.table.nicknames, []);
+  assert.doesNotMatch(JSON.stringify(data), /player@example\.invalid|Private Person/);
+  assert.equal((await post('reserve', booking)).status, 201);
+  assert.equal((await post('cancel', { table: other.id, email })).status, 404);
+  assert.equal((await post('cancel', { table: table.id, email })).status, 429);
+});
+
 test('booking invariants, privacy, uploads, publication and persistence on real PocketBase', { timeout: 90000 }, async (t) => {
   const f = await fixture();
   t.after(() => f.close());
@@ -162,7 +193,7 @@ test('booking invariants, privacy, uploads, publication and persistence on real 
     assert.match(lowered.data.message, /cannot be lower/);
     assert.equal((await reserve(secondTable.id, 'bad-email')).status, 400);
   });
-  await t.test('cancellation is staff-only, frees the seat, and allows rebooking', async () => {
+  await t.test('cancellation by booking ID is staff-only, frees the seat, and allows rebooking', async () => {
     assert.equal((await f.request(`/api/tavern/bookings/${winner.id}`, { method: 'DELETE' })).status, 401);
     assert.equal((await staff(`/api/tavern/bookings/${winner.id}`, 'DELETE')).status, 200);
     const refreshedTable = (await f.request('/api/tavern/public')).data.tables.find((r) => r.id === table.id);

@@ -20,6 +20,9 @@ routerAdd("GET", "/api/tavern/public", (e) => {
 routerAdd("POST", "/api/tavern/reserve", (e) => {
   return require(__hooks + "/lib.js").reserve(e);
 }, $apis.bodyLimit(4096));
+routerAdd("POST", "/api/tavern/cancel", (e) => {
+  return require(__hooks + "/lib.js").cancelGuest(e);
+}, $apis.bodyLimit(4096));
 routerAdd("GET", "/api/tavern/image/{id}/{file}", (e) => {
   return require(__hooks + "/lib.js").image(e);
 });
