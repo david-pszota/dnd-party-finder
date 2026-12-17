@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "backend": "node scripts/serve.mjs",
     "demo": "node scripts/serve.mjs --demo",
-    "test": "node --test --test-concurrency=1 tests/integration.test.mjs tests/organizer.test.mjs",
+    "test": "node --test --test-concurrency=1 tests/integration.test.mjs tests/organizer.test.mjs tests/startup.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:admin-browser": "node tests/admin-browser.mjs",
     "test:docker": "node tests/docker.mjs"

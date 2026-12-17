@@ -1,13 +1,27 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { pocketbase } from '../scripts/pocketbase.mjs';
 
-export async function fixture({ demo = false, legacy = false } = {}) {
+export async function fixture({ demo = false, legacy = false, dev = false, installerProbe = false } = {}) {
   await mkdir(resolve('.local'), { recursive: true });
   const dir = await mkdtemp(resolve('.local/test-'));
+  let hooks = resolve('pb_hooks');
+  if (installerProbe) {
+    hooks = resolve(dir, 'probe_hooks');
+    await mkdir(hooks);
+    for (const file of await readdir('pb_hooks')) {
+      if (file.endsWith('.js')) await copyFile(resolve('pb_hooks', file), resolve(hooks, file));
+    }
+    // Observe the final setting, then disable it so even a regression cannot open a real browser.
+    await writeFile(resolve(hooks, 'zz_installer_probe.pb.js'), `$app.onServe().bindFunc((e) => {
+      console.log(e.installerFunc ? "TEST_INSTALLER_ENABLED" : "TEST_INSTALLER_DISABLED");
+      e.installerFunc = undefined;
+      e.next();
+    });`);
+  }
   const portServer = createServer().listen(0, '127.0.0.1');
   await once(portServer, 'listening');
   const port = portServer.address().port;
@@ -18,8 +32,9 @@ export async function fixture({ demo = false, legacy = false } = {}) {
   async function start() {
     logs = '';
     child = spawn(pocketbase(), [
-      'serve', `--http=127.0.0.1:${port}`, `--dir=${dir}`, '--automigrate=false', '--dev',
-      `--hooksDir=${resolve('pb_hooks')}`, `--migrationsDir=${resolve('pb_migrations')}`, `--publicDir=${resolve('dist')}`,
+      'serve', `--http=127.0.0.1:${port}`, `--dir=${dir}`, '--automigrate=false',
+      ...(dev ? ['--dev'] : []),
+      `--hooksDir=${hooks}`, `--migrationsDir=${resolve('pb_migrations')}`, `--publicDir=${resolve('dist')}`,
     ], { env: { ...process.env, TAVERN_DEMO: demo ? '1' : '', TAVERN_STAFF_USER: 'testkeeper', TAVERN_STAFF_PASSWORD: 'SyntheticTest!2027' }, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (data) => { logs += data; });
     child.stderr.on('data', (data) => { logs += data; });
